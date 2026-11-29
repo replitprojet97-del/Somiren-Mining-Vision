@@ -7,3 +7,4 @@
 - [Supabase private storage REST](supabase-private-storage-rest.md) — signed upload and file-info payloads differ from legacy SDK assumptions; verify against the live REST response.
 - [Collaborator workflow requirements](collaborator-workflow-rules.md) — processing is not file transmission; the overview arrears card must open the existing details modal directly.
 - [ExcelJS buffer typing](exceljs-buffer-typing.md) — ExcelJS 4.4.0's load signature disagrees with Node's generic Buffer type; keep a narrow boundary cast.
+- [Development-only testing](development-only-testing.md) — use isolated development credentials; never touch production without explicit validation.
