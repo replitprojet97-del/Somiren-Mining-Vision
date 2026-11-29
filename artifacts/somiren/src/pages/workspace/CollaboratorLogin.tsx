@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Loader2, LockKeyhole } from "lucide-react";
+import { ArrowLeft, Loader2, LockKeyhole } from "lucide-react";
 import { Link, Redirect, useLocation } from "wouter";
 import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
@@ -131,7 +131,7 @@ export default function CollaboratorLogin() {
   return (
     <main className="grid min-h-[100dvh] bg-limestone lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="relative hidden overflow-hidden bg-malachite-deep text-limestone lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <img src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" draggable={false} />
+        <img src={heroImg} alt="" className="sm-login-hero-image absolute inset-0 h-full w-full object-cover opacity-35" draggable={false} />
         <div className="absolute inset-0 bg-gradient-to-b from-malachite-deep/70 via-malachite-deep/40 to-malachite-deep" />
         <Link href="/" className="relative flex items-center gap-3 text-limestone">
           <span className="grid h-10 w-10 place-items-center rounded-md bg-malachite"><img src="/logo.svg" alt="" className="h-6 w-6" /></span>
@@ -145,6 +145,14 @@ export default function CollaboratorLogin() {
       </aside>
 
       <section className="relative flex items-center justify-center px-4 py-20 sm:px-8">
+        <Link
+          href="/"
+          data-testid="link-back-home"
+          className="absolute left-4 top-4 inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card/90 px-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-card hover:text-malachite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-malachite/30"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {w("Retour à l’accueil", "Back to home")}
+        </Link>
         <div className="absolute right-4 top-4 flex items-center gap-1 rounded-md border border-border bg-card p-1" role="group" aria-label={w("Choisir la langue", "Choose language")}>
           {(["fr", "en"] as const).map(language => (
             <button

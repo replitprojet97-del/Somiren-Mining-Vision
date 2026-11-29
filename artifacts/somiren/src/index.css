@@ -206,6 +206,17 @@
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { scrollbar-width: none; }
 
+@keyframes sm-login-hero-zoom {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.055); }
+}
+
+@media (min-width: 1024px) {
+  .sm-login-hero-image {
+    animation: sm-login-hero-zoom 32s ease-in-out infinite alternate;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .animate-scroll-left, .animate-scroll-right { animation: none; }
