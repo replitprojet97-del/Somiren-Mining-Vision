@@ -20,3 +20,9 @@ Treat a push to the linked GitHub main branch as a potential production deployme
 **Why:** Render's automatic deployment is enabled for the linked services. Synchronizing local work to GitHub is therefore not necessarily a non-deploying action.
 
 **How to apply:** Recheck the current auto-deploy settings and obtain explicit permission before pushing changes that could update production. Never promise to synchronize the linked branch without deployment unless automatic deployment has been safely addressed.
+
+Keep Render as the application's production host when selecting an alternative to Supabase file storage.
+
+**Why:** The user explicitly chose “Conserver Render” rather than moving the application to Replit.
+
+**How to apply:** Evaluate external private storage compatible with the Render backend. Do not interpret replacing Supabase storage as permission to migrate the application's hosting or database.
