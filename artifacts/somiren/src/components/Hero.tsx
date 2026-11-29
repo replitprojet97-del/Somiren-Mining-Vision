@@ -76,7 +76,7 @@ export default function Hero() {
               src={heroImg}
               alt="Opérations minières Somiren S.A."
               draggable={false}
-              className="w-full h-full object-cover pointer-events-none select-none"
+              className="sm-home-hero-image w-full h-full object-cover pointer-events-none select-none"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-malachite-deep/55 via-transparent to-transparent" />
           </div>

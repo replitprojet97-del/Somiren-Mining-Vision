@@ -206,14 +206,14 @@
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { scrollbar-width: none; }
 
-@keyframes sm-login-hero-zoom {
+@keyframes sm-home-hero-zoom {
   from { transform: scale(1.02); }
   to { transform: scale(1.055); }
 }
 
 @media (min-width: 1024px) {
-  .sm-login-hero-image {
-    animation: sm-login-hero-zoom 32s ease-in-out infinite alternate;
+  .sm-home-hero-image {
+    animation: sm-home-hero-zoom 32s ease-in-out infinite alternate;
   }
 }
 
