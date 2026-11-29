@@ -1,4 +1,5 @@
-import { boolean, integer, jsonb, numeric, pgTable, serial, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, integer, jsonb, numeric, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -113,6 +114,12 @@ export const privateUploadsTable = pgTable("workspace_private_uploads", {
 export const documentsTable = pgTable("workspace_documents", {
   id: serial("id").primaryKey(),
   caseId: integer("case_id").references(() => casesTable.id, { onDelete: "set null" }),
+  taskId: integer("task_id").references(() => tasksTable.id, { onDelete: "set null" }),
+  departmentId: integer("department_id").references((): AnyPgColumn => departmentsTable.id, { onDelete: "set null" }),
+  templateId: integer("template_id").references((): AnyPgColumn => documentTemplatesTable.id, { onDelete: "set null" }),
+  reference: text("reference"),
+  status: text("status").notNull().default("existing"),
+  documentSource: text("document_source").notNull().default("legacy"),
   title: text("title").notNull(),
   manualContent: text("manual_content"),
   contentType: text("content_type"),
@@ -125,6 +132,57 @@ export const documentsTable = pgTable("workspace_documents", {
   uploadedById: integer("uploaded_by_id").notNull().references(() => collaboratorsTable.id, { onDelete: "restrict" }),
   ...timestamps,
 });
+
+export type DocumentTemplateField = {
+  id: string;
+  label: string;
+  type: "text" | "textarea" | "date" | "number" | "currency";
+  required: boolean;
+};
+
+export type DocumentTemplateBlock =
+  | { id: string; type: "heading"; text: string }
+  | { id: string; type: "paragraph"; text: string }
+  | { id: string; type: "field"; fieldId: string }
+  | { id: string; type: "signature"; text: string; fieldId: string };
+
+export type DocumentTemplateSection = {
+  id: string;
+  title: string;
+  blocks: DocumentTemplateBlock[];
+};
+
+export type DocumentTemplateDefinition = {
+  version: 1;
+  fields: DocumentTemplateField[];
+  sections: DocumentTemplateSection[];
+  footer: string;
+};
+
+export const departmentsTable = pgTable("workspace_departments", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  isActive: boolean("is_active").notNull().default(true),
+  ...timestamps,
+}, table => [uniqueIndex("workspace_departments_name_lower_idx").on(sql`lower(${table.name})`)]);
+
+export const documentTemplatesTable = pgTable("workspace_document_templates", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  outputFormat: text("output_format").notNull(),
+  definition: jsonb("definition").$type<DocumentTemplateDefinition>().notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdById: integer("created_by_id").notNull().references(() => collaboratorsTable.id, { onDelete: "restrict" }),
+  ...timestamps,
+}, table => [check("workspace_document_templates_output_format_check", sql`${table.outputFormat} IN ('pdf', 'docx', 'xlsx')`)]);
+
+export const documentTemplateDepartmentsTable = pgTable("workspace_document_template_departments", {
+  templateId: integer("template_id").notNull().references(() => documentTemplatesTable.id, { onDelete: "cascade" }),
+  departmentId: integer("department_id").notNull().references(() => departmentsTable.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.templateId, table.departmentId] })]);
 
 export const documentAssignmentsTable = pgTable("workspace_document_assignments", {
   id: serial("id").primaryKey(),

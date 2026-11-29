@@ -6,3 +6,4 @@
 - [Orval generation compatibility](orval-generation-compatibility.md) — the generator's default Zod version can conflict with this workspace's dependencies; worker bundles need ESM output.
 - [Supabase private storage REST](supabase-private-storage-rest.md) — signed upload and file-info payloads differ from legacy SDK assumptions; verify against the live REST response.
 - [Collaborator workflow requirements](collaborator-workflow-rules.md) — processing is not file transmission; the overview arrears card must open the existing details modal directly.
+- [ExcelJS buffer typing](exceljs-buffer-typing.md) — ExcelJS 4.4.0's load signature disagrees with Node's generic Buffer type; keep a narrow boundary cast.

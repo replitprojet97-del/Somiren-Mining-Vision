@@ -224,6 +224,44 @@ async function migrate() {
       );
       ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'general';
       ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS confidentiality TEXT NOT NULL DEFAULT 'private';
+
+      CREATE TABLE IF NOT EXISTS workspace_departments (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS workspace_departments_name_lower_idx
+        ON workspace_departments (lower(name));
+
+      CREATE TABLE IF NOT EXISTS workspace_document_templates (
+        id SERIAL PRIMARY KEY,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        output_format TEXT NOT NULL CHECK (output_format IN ('pdf', 'docx', 'xlsx')),
+        definition JSONB NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_by_id INTEGER NOT NULL REFERENCES collaborators(id) ON DELETE RESTRICT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE IF NOT EXISTS workspace_document_template_departments (
+        template_id INTEGER NOT NULL REFERENCES workspace_document_templates(id) ON DELETE CASCADE,
+        department_id INTEGER NOT NULL REFERENCES workspace_departments(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (template_id, department_id)
+      );
+      ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS task_id INTEGER REFERENCES workspace_tasks(id) ON DELETE SET NULL;
+      ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS department_id INTEGER REFERENCES workspace_departments(id) ON DELETE SET NULL;
+      ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS template_id INTEGER REFERENCES workspace_document_templates(id) ON DELETE SET NULL;
+      ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS reference TEXT;
+      ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'existing';
+      ALTER TABLE workspace_documents ADD COLUMN IF NOT EXISTS document_source TEXT NOT NULL DEFAULT 'legacy';
+      CREATE INDEX IF NOT EXISTS workspace_documents_department_id_idx ON workspace_documents(department_id);
+      CREATE INDEX IF NOT EXISTS workspace_documents_reference_idx ON workspace_documents(reference);
+
       CREATE TABLE IF NOT EXISTS workspace_document_assignments (
         id SERIAL PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES workspace_documents(id) ON DELETE CASCADE,
         collaborator_id INTEGER NOT NULL REFERENCES collaborators(id) ON DELETE CASCADE, instruction TEXT,

@@ -4,6 +4,8 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { db, privateUploadsTable } from "@workspace/db";
 import { getWorkspaceActor } from "./collaboratorAuth";
+import { MAX_DOCUMENT_IMPORT_BYTES } from "./documentImportSecurity";
+import { isPrivateBucketResponse, PRIVATE_BUCKET_ID } from "./privateStoragePolicy";
 import {
   isAllowedPrivateUpload,
   isConsumableUpload,
@@ -15,7 +17,7 @@ import {
 } from "./privateMediaValidation";
 
 const router: IRouter = Router();
-const bucket = "somiren-private";
+const bucket = PRIVATE_BUCKET_ID;
 const uploadRequestSchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   contentType: z.string().trim().min(1).max(255),
@@ -28,6 +30,18 @@ function storageConfig(): { baseUrl: string; secret: string } | undefined {
   const baseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   const secret = process.env.SUPABASE_SECRET_KEY;
   return baseUrl && secret ? { baseUrl, secret } : undefined;
+}
+
+async function verifyPrivateBucket(config: { baseUrl: string; secret: string }): Promise<boolean> {
+  try {
+    const response = await fetch(`${config.baseUrl}/storage/v1/bucket/${bucket}`, {
+      headers: { apikey: config.secret },
+    });
+    if (!response.ok) return false;
+    return isPrivateBucketResponse(await response.json());
+  } catch {
+    return false;
+  }
 }
 
 function safeFileName(value: string): string {
@@ -130,6 +144,7 @@ export async function getConsumedAsset(assetId: string, purpose: string): Promis
 export async function createDownloadUrl(asset: UploadAsset, expiresIn = 300, downloadName?: string): Promise<string | undefined> {
   const config = storageConfig();
   if (!config) return undefined;
+  if (!await verifyPrivateBucket(config)) return undefined;
   try {
     const response = await fetch(`${config.baseUrl}/storage/v1/object/sign/${bucket}/${encodeURIComponent(asset.objectPath)}`, {
       method: "POST",
@@ -146,6 +161,54 @@ export async function createDownloadUrl(asset: UploadAsset, expiresIn = 300, dow
   } catch {
     return undefined;
   }
+}
+
+async function readPrivateDocumentBytes(asset: UploadAsset): Promise<Uint8Array | undefined> {
+  if (!asset || asset.size > MAX_DOCUMENT_IMPORT_BYTES) return undefined;
+  const config = storageConfig();
+  if (!config || !await verifyPrivateBucket(config)) return undefined;
+  try {
+    const metadataResponse = await fetch(`${config.baseUrl}/storage/v1/object/info/${bucket}/${encodeURIComponent(asset.objectPath)}`, {
+      headers: { apikey: config.secret },
+    });
+    if (!metadataResponse.ok) return undefined;
+    const metadata = await metadataResponse.json() as { size?: number; content_type?: string };
+    if (!matchesUploadedMetadata(asset, { size: metadata.size, content_type: metadata.content_type })) return undefined;
+
+    const fileResponse = await fetch(`${config.baseUrl}/storage/v1/object/${bucket}/${encodeURIComponent(asset.objectPath)}`, {
+      headers: { apikey: config.secret },
+    });
+    if (!fileResponse.ok) return undefined;
+    const bytes = await readBoundedStorageBody(fileResponse, MAX_DOCUMENT_IMPORT_BYTES);
+    if (!bytes || bytes.byteLength !== asset.size) return undefined;
+    return bytes;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function readCompletedDocumentUpload(assetId: string, uploaderId: number): Promise<{ asset: UploadAsset; bytes: Uint8Array } | undefined> {
+  const [asset] = await db.select().from(privateUploadsTable).where(and(
+    eq(privateUploadsTable.id, assetId),
+    eq(privateUploadsTable.uploadedById, uploaderId),
+    eq(privateUploadsTable.kind, "document"),
+    eq(privateUploadsTable.status, "complete"),
+  )).limit(1);
+  if (!asset) return undefined;
+  const bytes = await readPrivateDocumentBytes(asset);
+  return bytes ? { asset, bytes } : undefined;
+}
+
+export async function readConsumedPrivateDocument(assetId: string): Promise<{ asset: UploadAsset; bytes: Uint8Array } | undefined> {
+  const [asset] = await db.select().from(privateUploadsTable).where(and(
+    eq(privateUploadsTable.id, assetId),
+    eq(privateUploadsTable.kind, "document"),
+    eq(privateUploadsTable.status, "consumed"),
+    eq(privateUploadsTable.purpose, "document"),
+  )).limit(1);
+  if (!asset) return undefined;
+  const bytes = await readPrivateDocumentBytes(asset);
+  return bytes ? { asset, bytes } : undefined;
 }
 
 export async function cleanupReplacedProfilePhoto(
@@ -213,6 +276,10 @@ router.post("/storage/uploads/request-url", requestActor, async (req, res): Prom
     res.status(503).json({ error: "Private file storage is not configured" });
     return;
   }
+  if (!await verifyPrivateBucket(config)) {
+    res.status(503).json({ error: "The configured document storage bucket must be private" });
+    return;
+  }
   const assetId = randomUUID();
   const objectPath = randomUUID();
   try {
@@ -274,6 +341,10 @@ router.post("/storage/uploads/:assetId/complete", requestActor, async (req, res)
   const config = storageConfig();
   if (!config) {
     res.status(503).json({ error: "Private file storage is not configured" });
+    return;
+  }
+  if (!await verifyPrivateBucket(config)) {
+    res.status(503).json({ error: "The configured document storage bucket must be private" });
     return;
   }
   try {

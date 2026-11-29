@@ -53,7 +53,7 @@ function requireAdminPermission(permission: string) {
     next();
   };
 }
-function requireConfidentialAdmin(_req: Request, res: Response, next: () => void): void {
+export function requireConfidentialAdmin(_req: Request, res: Response, next: () => void): void {
   if (!isConfidentialAdminRole(actor(res).role)) {
     res.status(403).json({ error: "Administrator role required for confidential workspace data" });
     return;

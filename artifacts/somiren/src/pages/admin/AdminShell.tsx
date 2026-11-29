@@ -17,13 +17,14 @@ import NotificationsView from "./NotificationsView";
 import PayrollView from "./PayrollView";
 import TasksView from "./TasksView";
 import ShipmentsView from "./ShipmentsView";
+import AdminDocumentWorkspace from "./AdminDocumentWorkspace";
 
 const NAV = [
   { id: "dashboard", label: "Tableau de bord", icon: Home },
   { id: "users", label: "Collaborateurs", icon: Users },
   { id: "cases", label: "Dossiers", icon: Folder },
   { id: "tasks", label: "Tâches", icon: CheckSquare },
-  { id: "documents", label: "Envoyer un document", icon: FileText },
+  { id: "documents", label: "Documents", icon: FileText },
   { id: "requests", label: "Demandes de la Direction", icon: Briefcase },
   { id: "meetings", label: "Réunions", icon: Calendar },
   { id: "conversations", label: "Conversations", icon: MessageSquare },
@@ -49,7 +50,7 @@ export default function AdminShell({ profile, onLogout }: any) {
       case "users": return <UsersView />;
       case "cases": return <CasesView />;
       case "tasks": return <TasksView />;
-      case "documents": return <SendDocumentView />;
+      case "documents": return <AdminDocumentWorkspace SendDocumentView={SendDocumentView} />;
       case "requests": return <RequestsView />;
       case "meetings": return <MeetingsView />;
       case "conversations": return <CommunicationsView />;

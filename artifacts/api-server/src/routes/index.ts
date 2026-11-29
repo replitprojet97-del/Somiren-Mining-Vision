@@ -12,6 +12,7 @@ import adminSenderServicesRouter from "./adminSenderServices";
 import privateMediaRouter from "./privateMedia";
 import workspaceMessageReadRouter from "./workspaceMessageRead";
 import twoFactorRouter from "./twoFactor";
+import documentManagementRouter from "./documentManagement";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,7 @@ router.use(trackingRouter);
 router.use(collaboratorAuthRouter);
 router.use(twoFactorRouter);
 router.use(adminWorkspaceRouter);
+router.use(documentManagementRouter);
 router.use(adminTasksRouter);
 router.use(adminArrearsRouter);
 router.use(adminSalaryRouter);
