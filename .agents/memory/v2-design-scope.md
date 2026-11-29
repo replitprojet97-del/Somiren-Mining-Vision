@@ -15,6 +15,12 @@ Conserver les informations existantes de la V1, notamment l’année de créatio
 
 **How to apply:** Traiter le contenu existant comme la base de la refonte. Ne pas supprimer, masquer ou remplacer ces informations pour défaut de vérification indépendante ; la V2 doit en améliorer la présentation.
 
+La V2 doit être immédiatement reconnaissable pour une personne qui connaît déjà SOMIREN ; ajouter quelques informations ou retoucher légèrement la présentation ne suffit pas.
+
+**Why:** L’utilisateur a jugé la première proposition trop proche de la V1 et demande une véritable différence visuelle.
+
+**How to apply:** Préserver les faits et fonctions, pas la composition actuelle. Repenser la hiérarchie, les mises en page et la navigation. Distinguer clairement les propositions séparées du site réellement intégré.
+
 « Tu peux toujours enrichir le site avec des informations suivant le projet. Mais aucune régression. »
 
 **Why:** L’utilisateur autorise l’enrichissement du site tout en exigeant la préservation de l’existant.
