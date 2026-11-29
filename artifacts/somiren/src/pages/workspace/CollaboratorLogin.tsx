@@ -173,11 +173,16 @@ export default function CollaboratorLogin() {
             <h1 className="sm-display text-4xl text-foreground">
               {twoFactorRequired ? w("Vérification de sécurité", "Security verification") : w("Espace Collaborateur", "Collaborator workspace")}
             </h1>
-            <p className="mt-3 text-[15px] text-muted-foreground">
+            <p data-testid="text-login-guidance" className="mt-3 text-[15px] text-muted-foreground">
               {twoFactorRequired
                 ? w("Saisissez le code de votre application ou un code de secours.", "Enter a code from your authenticator app or a recovery code.")
-                : w("Connexion réservée aux comptes créés par la Direction.", "Sign-in is limited to accounts created by Management.")}
+                : w("Renseignez l’adresse e-mail et le mot de passe de votre compte pour continuer.", "Enter the email address and password for your account to continue.")}
             </p>
+            {!twoFactorRequired && (
+              <p data-testid="text-login-access-policy" className="mt-2 text-xs text-muted-foreground lg:hidden">
+                {w("Connexion réservée aux comptes créés par la Direction.", "Sign-in is limited to accounts created by Management.")}
+              </p>
+            )}
           </div>
           {twoFactorRequired ? (
             <form onSubmit={handleVerify} className="space-y-5">
