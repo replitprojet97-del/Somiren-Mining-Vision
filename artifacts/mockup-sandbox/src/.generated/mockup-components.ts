@@ -8,5 +8,8 @@ export const modules: ModuleMap = {
   "./components/mockups/somiren-v2/CurrentHome.tsx": () => import("../components/mockups/somiren-v2/CurrentHome.tsx"),
   "./components/mockups/somiren-v2/CurrentLogin.tsx": () => import("../components/mockups/somiren-v2/CurrentLogin.tsx"),
   "./components/mockups/somiren-v2/CurrentWorkspace.tsx": () => import("../components/mockups/somiren-v2/CurrentWorkspace.tsx"),
-  "./components/mockups/somiren-v2/Espace.tsx": () => import("../components/mockups/somiren-v2/Espace.tsx")
+  "./components/mockups/somiren-v2/Espace.tsx": () => import("../components/mockups/somiren-v2/Espace.tsx"),
+  "./components/mockups/somiren-v2/RefonteAccueil.tsx": () => import("../components/mockups/somiren-v2/RefonteAccueil.tsx"),
+  "./components/mockups/somiren-v2/RefonteConnexion.tsx": () => import("../components/mockups/somiren-v2/RefonteConnexion.tsx"),
+  "./components/mockups/somiren-v2/RefonteEspace.tsx": () => import("../components/mockups/somiren-v2/RefonteEspace.tsx")
 };
