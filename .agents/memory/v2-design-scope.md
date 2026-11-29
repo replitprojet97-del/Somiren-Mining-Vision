@@ -21,6 +21,12 @@ Retirer de l’affichage public les photos de l’équipe dirigeante sauf celle 
 
 **How to apply:** Conserver le portrait réel de Rock Benon, les noms et fonctions des autres dirigeants et les noms des partenaires. Ne pas substituer des portraits ou logos inventés. Cette consigne ne concerne pas les photos de profil des comptes collaborateurs.
 
+Le portrait du PDG ne doit apparaître qu’une seule fois sur l’accueil. La section partenaires doit expliquer la relation avec SOMIREN, pas juxtaposer des noms numérotés ou un compteur « 15 ».
+
+**Why:** L’utilisateur a jugé le doublon du portrait excessif et la liste numérotée des partenaires dépourvue de sens.
+
+**How to apply:** Privilégier une présentation éditoriale des coopérations, sans inventer de contrats, de prestations ou d’engagements. Supprimer le compteur et les numéros décoratifs de cette section.
+
 La V2 doit être immédiatement reconnaissable pour une personne qui connaît déjà SOMIREN ; ajouter quelques informations ou retoucher légèrement la présentation ne suffit pas.
 
 **Why:** L’utilisateur a jugé la première proposition trop proche de la V1 et demande une véritable différence visuelle.
