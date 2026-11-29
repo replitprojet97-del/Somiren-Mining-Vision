@@ -26,3 +26,9 @@ Keep Render as the application's production host when selecting an alternative t
 **Why:** The user explicitly chose “Conserver Render” rather than moving the application to Replit.
 
 **How to apply:** Evaluate external private storage compatible with the Render backend. Do not interpret replacing Supabase storage as permission to migrate the application's hosting or database.
+
+The user states that the application already has a Neon database.
+
+**Why:** When asked to connect another storage provider, the user asked why this was needed given the existing Neon database.
+
+**How to apply:** Keep Neon as the database. Explain clearly which files, if any, require separate storage before asking the user to add a provider; do not assume another account is necessary.
