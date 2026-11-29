@@ -20,3 +20,9 @@ Conserver les informations existantes de la V1, notamment l’année de créatio
 **Why:** L’utilisateur autorise l’enrichissement du site tout en exigeant la préservation de l’existant.
 
 **How to apply:** Ajouter des contenus cohérents avec le projet sans supprimer ni dégrader les informations, visuels, fonctionnalités, permissions ou parcours existants.
+
+« Tu peux enrichir le site avec des informations disponibles sur internet. Cela ne veut pas dire inventer des faits. »
+
+**Why:** L’utilisateur autorise explicitement la recherche en ligne pour enrichir les contenus du site.
+
+**How to apply:** Utiliser des sources fiables et pertinentes pour le projet. Distinguer le contexte sectoriel des faits propres à SOMIREN et ne pas attribuer à l’entreprise des informations non établies.
