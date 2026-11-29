@@ -2,5 +2,11 @@
 type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/somiren-reference/Current.tsx": () => import("../components/mockups/somiren-reference/Current.tsx"),
-  "./components/mockups/somiren-reference/Reference.tsx": () => import("../components/mockups/somiren-reference/Reference.tsx")
+  "./components/mockups/somiren-reference/Reference.tsx": () => import("../components/mockups/somiren-reference/Reference.tsx"),
+  "./components/mockups/somiren-v2/Accueil.tsx": () => import("../components/mockups/somiren-v2/Accueil.tsx"),
+  "./components/mockups/somiren-v2/Connexion.tsx": () => import("../components/mockups/somiren-v2/Connexion.tsx"),
+  "./components/mockups/somiren-v2/CurrentHome.tsx": () => import("../components/mockups/somiren-v2/CurrentHome.tsx"),
+  "./components/mockups/somiren-v2/CurrentLogin.tsx": () => import("../components/mockups/somiren-v2/CurrentLogin.tsx"),
+  "./components/mockups/somiren-v2/CurrentWorkspace.tsx": () => import("../components/mockups/somiren-v2/CurrentWorkspace.tsx"),
+  "./components/mockups/somiren-v2/Espace.tsx": () => import("../components/mockups/somiren-v2/Espace.tsx")
 };
