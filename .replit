@@ -44,5 +44,8 @@ AI_FREE_TIER_CONFIRMED = "true"
 AI_MODEL = "mistral-small-2603"
 SUPABASE_URL = "https://usalvvwuzpjnafrqbftq.supabase.co"
 
+[userenv.development]
+SUPABASE_DEV_URL = "https://usalvvwuzpjnafrqbftq.supabase.co"
+
 [nix]
 channel = "stable-25_05"
