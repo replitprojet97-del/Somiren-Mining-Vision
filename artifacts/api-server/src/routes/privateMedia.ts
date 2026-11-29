@@ -6,6 +6,7 @@ import { db, privateUploadsTable } from "@workspace/db";
 import { getWorkspaceActor } from "./collaboratorAuth";
 import { MAX_DOCUMENT_IMPORT_BYTES } from "./documentImportSecurity";
 import { isPrivateBucketResponse, PRIVATE_BUCKET_ID } from "./privateStoragePolicy";
+import { resolvePrivateStorageConfig } from "./privateStorageConfig";
 import {
   isAllowedPrivateUpload,
   isConsumableUpload,
@@ -27,9 +28,7 @@ const uploadRequestSchema = z.object({
 type UploadAsset = typeof privateUploadsTable.$inferSelect;
 
 function storageConfig(): { baseUrl: string; secret: string } | undefined {
-  const baseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  return baseUrl && secret ? { baseUrl, secret } : undefined;
+  return resolvePrivateStorageConfig(process.env);
 }
 
 async function verifyPrivateBucket(config: { baseUrl: string; secret: string }): Promise<boolean> {
