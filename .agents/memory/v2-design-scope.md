@@ -8,3 +8,9 @@ description: Exigence utilisateur de partir de la V1 sans mentions facultatives 
 **Why:** L’utilisateur a fixé cette règle pour la refonte esthétique de SOMIREN.
 
 **How to apply:** Faire évoluer la V1 et ses contenus existants, sans présenter la V2 comme une simulation ni ajouter de contenu de remplissage. Ne pas inventer d’informations pour compléter la présentation.
+
+Conserver les informations existantes de la V1, notamment l’année de création, les sites opérationnels, les partenaires, l’équipe et la photo du PDG, et améliorer leur affichage.
+
+**Why:** L’utilisateur a explicitement refusé que ses informations soient supprimées sous prétexte que l’agent ne les jugerait pas valides.
+
+**How to apply:** Traiter le contenu existant comme la base de la refonte. Ne pas supprimer, masquer ou remplacer ces informations pour défaut de vérification indépendante ; la V2 doit en améliorer la présentation.
