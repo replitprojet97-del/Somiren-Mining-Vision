@@ -193,7 +193,8 @@
   border: 1px solid #e2dccd;
   border-radius: 12px;
   color: #15251f;
-  background: var(--sr-card);
+  /* Radix renders menu content in a body-level portal, outside .sr-app. */
+  background: var(--sr-card, #fdfbf6);
   box-shadow: 0 12px 36px #0a2b4929;
 }
 .sr-profile-identity { padding: 12px 10px; white-space: normal; }
