@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import { useLang } from "@/contexts/LanguageContext";
@@ -8,78 +8,72 @@ export default function About() {
   const { t } = useLang();
   const a = t.about;
 
+  const pillars = [
+    { title: a.visionTitle, text: a.visionText },
+    { title: a.missionTitle, text: a.missionText },
+    { title: a.valuesTitle, text: a.valuesText },
+  ];
+
   return (
-    <section id="apropos" className="py-24 bg-background">
+    <section id="apropos" className="py-20 md:py-28 bg-background">
       <div className="container mx-auto px-4 md:px-8">
-        <div className="bg-card border border-white/5 p-8 md:p-16 relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-1/2 h-1 bg-gradient-to-r from-primary to-transparent" />
+        <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="lg:col-span-5 relative max-w-md mx-auto lg:mx-0 w-full"
+          >
+            <div aria-hidden="true" className="absolute -left-3 -top-3 w-2/3 h-2/3 border-l-4 border-t-4 border-ochre rounded-tl-2xl" />
+            <div className="relative aspect-[3/4] overflow-hidden rounded-tl-2xl rounded-br-[2.5rem] bg-sandstone">
+              <img
+                src={executiveImg}
+                alt="Mr Rock Benon — Fondateur & Directeur Général de Somiren S.A."
+                draggable={false}
+                className="w-full h-full object-cover pointer-events-none select-none"
+              />
+            </div>
+            <div className="mt-5 flex items-baseline justify-between gap-4 border-b border-border pb-4">
+              <div className="font-serif text-2xl font-semibold text-foreground">Mr Rock Benon</div>
+              <div className="text-sm font-semibold text-ochre-ink text-right">{a.role}</div>
+            </div>
+          </motion.div>
 
-          <div className="grid lg:grid-cols-2 gap-16 items-center relative z-10">
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.7 }}
-            >
-              <div className="text-primary text-xs font-bold tracking-[0.2em] uppercase mb-4">{a.eyebrow}</div>
-              <h2 className="text-4xl md:text-5xl font-serif font-bold mb-8 leading-tight">
-                <span className="text-white">{a.title1}</span>
-                <br />
-                <span className="text-primary">{a.title2}</span>
-              </h2>
-              <div className="text-muted-foreground leading-relaxed space-y-4 mb-8">
-                <p>{a.p1}</p>
-                <p>{a.p2}</p>
-                <p>{a.p3}</p>
-              </div>
-              <Button
-                onClick={() => document.querySelector("#activites")?.scrollIntoView({ behavior: "smooth" })}
-                className="bg-primary text-black hover:bg-primary/90 rounded-none px-6 uppercase tracking-wider font-bold gap-2"
-              >
-                {a.cta} <ArrowRight className="w-4 h-4" />
-              </Button>
-            </motion.div>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6, delay: 0.1 }}
+            className="lg:col-span-7"
+          >
+            <span className="sm-eyebrow mb-5">{a.eyebrow}</span>
+            <h2 className="sm-display text-4xl md:text-[3.4rem] mt-5 mb-8">
+              <span className="text-foreground">{a.title1}</span>{" "}
+              <span className="italic text-malachite">{a.title2}</span>
+            </h2>
+            <div className="text-foreground/75 text-[17px] leading-[1.75] space-y-4 mb-10 max-w-2xl">
+              <p>{a.p1}</p>
+              <p>{a.p2}</p>
+              <p>{a.p3}</p>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.7, delay: 0.2 }}
-              className="relative"
-            >
-              <div className="relative aspect-[3/4] max-w-md mx-auto overflow-hidden border border-white/10">
-                <img
-                  src={executiveImg}
-                  alt="Mr Rock Benon — Fondateur & Directeur Général de Somiren S.A."
-                  draggable={false}
-                  className="w-full h-full object-cover pointer-events-none select-none"
-                />
-                <div className="absolute bottom-0 inset-x-0 bg-black/80 backdrop-blur-sm p-4 border-t border-primary/30">
-                  <div className="text-white font-bold text-lg">Mr Rock Benon</div>
-                  <div className="text-primary text-sm">{a.role}</div>
+            <dl className="grid sm:grid-cols-3 border-y border-border divide-y sm:divide-y-0 sm:divide-x divide-border mb-10">
+              {pillars.map((item, i) => (
+                <div key={i} className="py-5 sm:px-5 first:sm:pl-0">
+                  <dt className="font-mono text-[11px] tracking-[0.2em] uppercase text-ochre-ink font-semibold mb-2">{String(i + 1).padStart(2, "0")} · {item.title}</dt>
+                  <dd className={`text-[15px] leading-relaxed ${i === 2 ? "text-malachite font-semibold" : "text-foreground/75"}`}>{item.text}</dd>
                 </div>
-              </div>
+              ))}
+            </dl>
 
-              <div className="absolute -right-8 top-1/2 -translate-y-1/2 bg-[#0B0B0B] border border-primary/20 p-6 hidden xl:block w-72 shadow-2xl">
-                <div className="space-y-6">
-                  {[
-                    { title: a.visionTitle, text: a.visionText, gold: false },
-                    { title: a.missionTitle, text: a.missionText, gold: false },
-                    { title: a.valuesTitle, text: a.valuesText, gold: true },
-                  ].map((item, i) => (
-                    <div key={i}>
-                      {i > 0 && <div className="w-full h-px bg-white/10 mb-6" />}
-                      <div className="flex items-center gap-2 mb-2">
-                        <CheckCircle2 className="w-5 h-5 text-primary" />
-                        <h4 className="text-white font-bold tracking-wider">{item.title}</h4>
-                      </div>
-                      <p className={`text-sm ${item.gold ? "text-primary" : "text-muted-foreground"}`}>{item.text}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </motion.div>
-          </div>
+            <Button
+              onClick={() => document.querySelector("#activites")?.scrollIntoView({ behavior: "smooth" })}
+              className="sm-btn-ore rounded-md px-6 h-12 font-bold gap-2"
+            >
+              {a.cta} <ArrowRight className="w-4 h-4" />
+            </Button>
+          </motion.div>
         </div>
       </div>
     </section>

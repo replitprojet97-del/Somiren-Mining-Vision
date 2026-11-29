@@ -10,11 +10,11 @@ import siteTillaberi from "@/assets/site-tillaberi.png";
 const images = [siteAgadez, siteArlit, siteImouraren, siteTillaberi, siteAgadez];
 
 const statusConfig = [
-  { key: "active",       cls: "bg-primary text-black" },
-  { key: "active",       cls: "bg-primary text-black" },
-  { key: "development",  cls: "border border-amber-500 text-amber-500 bg-black/50" },
-  { key: "exploration",  cls: "border border-slate-400 text-slate-400 bg-black/50" },
-  { key: "exploration",  cls: "border border-slate-400 text-slate-400 bg-black/50" },
+  { key: "active",       cls: "bg-ochre text-malachite-deep" },
+  { key: "active",       cls: "bg-ochre text-malachite-deep" },
+  { key: "development",  cls: "border border-ochre text-ochre bg-malachite-deep/70" },
+  { key: "exploration",  cls: "border border-limestone/50 text-limestone bg-malachite-deep/70" },
+  { key: "exploration",  cls: "border border-limestone/50 text-limestone bg-malachite-deep/70" },
 ] as const;
 
 export default function Sites() {
@@ -31,20 +31,20 @@ export default function Sites() {
   }));
 
   return (
-    <section id="sites" className="py-24 bg-background">
+    <section id="sites" className="py-20 md:py-28 bg-malachite-deep text-limestone sm-on-dark">
       <div className="container mx-auto px-4 md:px-8">
-        <div className="text-center mb-16">
+        <div className="mb-12 flex items-end justify-between gap-6">
           <motion.h2
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="text-3xl md:text-4xl font-bold text-white uppercase tracking-[0.1em]"
+            className="sm-display text-4xl md:text-5xl text-limestone"
           >
             {s.sectionTitle}
           </motion.h2>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-12">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
           {sites.map((site, idx) => (
             <motion.div
               key={idx}
@@ -53,33 +53,34 @@ export default function Sites() {
               viewport={{ once: true }}
               transition={{ delay: idx * 0.1 }}
               onClick={() => setLocation("/projets")}
-              className="relative aspect-square border border-white/10 overflow-hidden group cursor-pointer"
+              role="link"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setLocation("/projets"); } }}
+              className={`relative overflow-hidden group cursor-pointer rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-ochre ${idx === 0 ? "col-span-2 row-span-2 aspect-square md:aspect-auto" : "aspect-square"}`}
             >
               <img
                 src={site.img}
                 alt={site.name}
                 draggable={false}
-                className="w-full h-full object-cover grayscale opacity-60 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-500 group-hover:scale-110 pointer-events-none select-none"
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 pointer-events-none select-none"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black to-transparent" />
-              <div className={`absolute top-3 right-3 text-[10px] font-bold px-2 py-1 tracking-widest z-10 ${site.statusClass}`}>
+              <div className="absolute inset-0 bg-gradient-to-t from-malachite-deep via-malachite-deep/30 to-transparent" />
+              <div className={`absolute top-3 right-3 text-[10px] font-mono font-semibold px-2 py-1 tracking-widest rounded z-10 ${site.statusClass}`}>
                 {site.status}
               </div>
-              <div className="absolute top-0 right-0 w-8 h-8 border-t border-r border-primary m-2 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="absolute bottom-0 left-0 w-8 h-8 border-b border-l border-primary m-2 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="absolute bottom-0 inset-x-0 p-4 text-center">
-                <div className="font-bold text-white tracking-widest">{site.name}</div>
-                <div className="text-xs text-primary mt-1">{site.tag}</div>
+              <div className="absolute bottom-0 inset-x-0 p-4">
+                <div className={`font-serif font-semibold text-limestone ${idx === 0 ? "text-3xl" : "text-lg"}`}>{site.name}</div>
+                <div className="text-xs text-ochre mt-1 font-semibold">{site.tag}</div>
               </div>
             </motion.div>
           ))}
         </div>
 
-        <div className="text-center">
+        <div>
           <Button
             onClick={() => setLocation("/projets")}
             variant="outline"
-            className="border-primary text-primary hover:bg-primary hover:text-black rounded-none px-8 py-6 tracking-widest font-bold uppercase"
+            className="bg-transparent border-ochre text-ochre hover:bg-ochre hover:text-malachite-deep rounded-md px-8 h-12 font-bold"
           >
             {s.viewAll}
           </Button>

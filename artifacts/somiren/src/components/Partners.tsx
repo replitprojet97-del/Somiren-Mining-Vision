@@ -1,42 +1,19 @@
 import { motion } from "framer-motion";
-import type { IconType } from "react-icons";
 import { useLang } from "@/contexts/LanguageContext";
-import {
-  SiCaterpillar, SiHyundai, SiMitsubishi, SiSamsung, SiVolvo,
-  SiScania, SiJcb, SiSiemens, SiAbb, SiToyota,
-  SiHsbc, SiBarclays, SiDeutschebank, SiGoldmansachs, SiGeneralelectric,
-} from "react-icons/si";
 
-type Partner = { name: string; Icon: IconType; color: string };
+const row1 = ["Caterpillar", "Hyundai", "Mitsubishi", "Samsung", "Volvo", "Scania", "JCB", "Siemens", "ABB", "Toyota"];
+const row2 = ["HSBC", "Barclays", "Deutsche Bank", "Goldman Sachs", "GE Aerospace"];
 
-const row1: Partner[] = [
-  { name: "Caterpillar",  Icon: SiCaterpillar,    color: "#FFCD11" },
-  { name: "Hyundai",      Icon: SiHyundai,         color: "#002C5F" },
-  { name: "Mitsubishi",   Icon: SiMitsubishi,      color: "#E60012" },
-  { name: "Samsung",      Icon: SiSamsung,         color: "#1428A0" },
-  { name: "Volvo",        Icon: SiVolvo,           color: "#003057" },
-  { name: "Scania",       Icon: SiScania,          color: "#041E42" },
-  { name: "JCB",          Icon: SiJcb,             color: "#FCB026" },
-  { name: "Siemens",      Icon: SiSiemens,         color: "#009999" },
-  { name: "ABB",          Icon: SiAbb,             color: "#FF000F" },
-  { name: "Toyota",       Icon: SiToyota,          color: "#EB0A1E" },
-];
-
-const row2: Partner[] = [
-  { name: "HSBC",           Icon: SiHsbc,          color: "#DB0011" },
-  { name: "Barclays",       Icon: SiBarclays,      color: "#00AEEF" },
-  { name: "Deutsche Bank",  Icon: SiDeutschebank,  color: "#0018A8" },
-  { name: "Goldman Sachs",  Icon: SiGoldmansachs,  color: "#003366" },
-  { name: "GE Aerospace",   Icon: SiGeneralelectric, color: "#3360A9" },
-];
-
-function PartnerCard({ partner }: { partner: Partner }) {
-  const Icon = partner.Icon;
+function NameList({ names }: { names: string[] }) {
   return (
-    <div className="flex items-center justify-center gap-3 w-48 md:w-56 h-20 md:h-24 mx-3 bg-white rounded-md shadow-sm hover:shadow-md transition-shadow shrink-0 px-5">
-      <Icon className="w-9 h-9 md:w-10 md:h-10 shrink-0" style={{ color: partner.color }} />
-      <span className="text-sm md:text-[15px] font-semibold text-black/80 truncate">{partner.name}</span>
-    </div>
+    <ul className="flex flex-wrap gap-x-2 gap-y-3">
+      {names.map((name, i) => (
+        <li key={name} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-[15px] font-semibold text-foreground" data-testid={`text-partner-${name.toLowerCase().replace(/\s+/g, "-")}`}>
+          <span className="font-mono text-[11px] text-ochre-ink">{String(i + 1).padStart(2, "0")}</span>
+          {name}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -44,32 +21,24 @@ export default function Partners() {
   const { t } = useLang();
 
   return (
-    <section id="partenaires" className="py-20 md:py-24 bg-[#F5F1EA] overflow-hidden border-t border-b border-black/10">
-      <div className="container mx-auto px-4 md:px-8 mb-12">
-        <div className="text-center">
+    <section id="partenaires" className="py-20 md:py-28 bg-sandstone/60 border-y border-border">
+      <div className="container mx-auto px-4 md:px-8 grid lg:grid-cols-12 gap-10">
+        <div className="lg:col-span-4">
           <motion.h2
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="inline-block text-3xl md:text-4xl font-bold text-black uppercase tracking-[0.1em]"
+            className="sm-display text-4xl md:text-5xl text-foreground mb-5"
           >
             {t.partners.sectionTitle}
-            <div className="h-0.5 w-1/2 bg-primary mx-auto mt-4" />
           </motion.h2>
-          <p className="text-sm md:text-base text-black/60 mt-4 max-w-2xl mx-auto">{t.partners.subtitle}</p>
+          <p className="text-base text-foreground/70 leading-relaxed border-l-2 border-ochre pl-4">{t.partners.subtitle}</p>
+          <div className="mt-8 font-serif text-6xl font-semibold text-malachite leading-none">15</div>
         </div>
-      </div>
-
-      <div className="relative w-full flex flex-col gap-6 group">
-        <div className="flex overflow-hidden relative">
-          <div className="flex animate-scroll-left min-w-max group-hover:[animation-play-state:paused]">
-            {[...row1, ...row1, ...row1].map((partner, i) => <PartnerCard key={`r1-${i}`} partner={partner} />)}
-          </div>
-        </div>
-        <div className="flex overflow-hidden relative">
-          <div className="flex animate-scroll-right min-w-max group-hover:[animation-play-state:paused]" style={{ animationDuration: "55s" }}>
-            {[...row2, ...row2, ...row2, ...row2].map((partner, i) => <PartnerCard key={`r2-${i}`} partner={partner} />)}
-          </div>
+        <div className="lg:col-span-8 space-y-8">
+          <NameList names={row1} />
+          <div className="h-px bg-border" />
+          <NameList names={row2} />
         </div>
       </div>
     </section>

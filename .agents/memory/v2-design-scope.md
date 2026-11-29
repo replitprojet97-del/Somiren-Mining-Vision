@@ -9,11 +9,17 @@ description: Exigence utilisateur de partir de la V1 sans mentions facultatives 
 
 **How to apply:** Faire évoluer la V1 et ses contenus existants, sans présenter la V2 comme une simulation ni ajouter de contenu de remplissage. Ne pas inventer d’informations pour compléter la présentation.
 
-Conserver les informations existantes de la V1, notamment l’année de création, les sites opérationnels, les partenaires, l’équipe et la photo du PDG, et améliorer leur affichage.
+Conserver les informations existantes de la V1, notamment l’année de création, les sites opérationnels, les noms des partenaires, les noms et fonctions de l’équipe et la photo du PDG, et améliorer leur affichage.
 
 **Why:** L’utilisateur a explicitement refusé que ses informations soient supprimées sous prétexte que l’agent ne les jugerait pas valides.
 
-**How to apply:** Traiter le contenu existant comme la base de la refonte. Ne pas supprimer, masquer ou remplacer ces informations pour défaut de vérification indépendante ; la V2 doit en améliorer la présentation.
+**How to apply:** Traiter le contenu existant comme la base de la refonte. Ne pas supprimer, masquer ou remplacer ces informations pour défaut de vérification indépendante ; la V2 doit en améliorer la présentation. Appliquer toutefois la demande ultérieure ci-dessous de retirer certains visuels publics.
+
+Retirer de l’affichage public les photos de l’équipe dirigeante sauf celle du directeur, ainsi que les logos des partenaires et sponsors ; continuer à parler de ces derniers.
+
+**Why:** L’utilisateur a explicitement changé sa consigne de conservation des visuels pour une présentation plus propre.
+
+**How to apply:** Conserver le portrait réel de Rock Benon, les noms et fonctions des autres dirigeants et les noms des partenaires. Ne pas substituer des portraits ou logos inventés. Cette consigne ne concerne pas les photos de profil des comptes collaborateurs.
 
 La V2 doit être immédiatement reconnaissable pour une personne qui connaît déjà SOMIREN ; ajouter quelques informations ou retoucher légèrement la présentation ne suffit pas.
 

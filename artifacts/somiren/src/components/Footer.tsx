@@ -35,25 +35,25 @@ export default function Footer() {
   ];
 
   return (
-    <footer id="footer" className="bg-[#050505] border-t border-primary/20 pt-20 pb-8">
+    <footer id="footer" className="bg-malachite-deep text-limestone pt-20 pb-8">
       <div className="container mx-auto px-4 md:px-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mb-16">
 
           <div className="space-y-4">
             <div className="flex items-center gap-2 mb-6">
-              <img src="/logo.svg" alt="Somiren Logo" className="w-8 h-8" />
-              <span className="text-2xl font-bold tracking-wider text-white">SOMIREN S.A.</span>
+              <span className="grid place-items-center w-10 h-10 rounded-md bg-malachite"><img src="/logo.svg" alt="Somiren Logo" className="w-6 h-6" /></span>
+              <span className="text-2xl font-serif font-semibold text-limestone">SOMIREN S.A.</span>
             </div>
-            <div className="text-xs text-primary tracking-widest font-semibold uppercase mb-4">{f.tagline}</div>
-            <p className="text-sm text-gray-400 leading-relaxed">{f.desc}</p>
+            <div className="text-xs font-mono text-ochre tracking-widest font-semibold uppercase mb-4">{f.tagline}</div>
+            <p className="text-sm text-limestone/75 leading-relaxed">{f.desc}</p>
           </div>
 
           <div>
-            <h4 className="text-white font-bold tracking-widest mb-6">{f.quickLinksTitle}</h4>
+            <h4 className="font-mono text-xs uppercase text-ochre font-semibold tracking-[0.2em] mb-6">{f.quickLinksTitle}</h4>
             <ul className="space-y-3">
               {quickLinks.map(link => (
                 <li key={link.label}>
-                  <a href={link.target} onClick={(e) => handleNav(e, link.target)} className="text-gray-400 hover:text-primary transition-colors text-sm">
+                  <a href={link.target} onClick={(e) => handleNav(e, link.target)} className="text-limestone/75 hover:text-ochre transition-colors text-sm">
                     {link.label}
                   </a>
                 </li>
@@ -62,33 +62,33 @@ export default function Footer() {
           </div>
 
           <div>
-            <h4 className="text-white font-bold tracking-widest mb-6">{f.contactTitle}</h4>
+            <h4 className="font-mono text-xs uppercase text-ochre font-semibold tracking-[0.2em] mb-6">{f.contactTitle}</h4>
             <ul className="space-y-4 mb-6">
-              <li className="flex items-start gap-3 text-gray-400 text-sm">
-                <MapPin className="w-5 h-5 text-primary shrink-0" />
+              <li className="flex items-start gap-3 text-limestone/75 text-sm">
+                <MapPin className="w-5 h-5 text-ochre shrink-0" />
                 <span style={{ whiteSpace: "pre-line" }}>{f.address}</span>
               </li>
-              <li className="flex items-center gap-3 text-gray-400 text-sm">
-                <Phone className="w-5 h-5 text-primary shrink-0" />
-                <a href="tel:+22720734567" className="hover:text-primary transition-colors">+227 20 73 45 67</a>
+              <li className="flex items-center gap-3 text-limestone/75 text-sm">
+                <Phone className="w-5 h-5 text-ochre shrink-0" />
+                <a href="tel:+22720734567" className="hover:text-ochre transition-colors">+227 20 73 45 67</a>
               </li>
-              <li className="flex items-center gap-3 text-gray-400 text-sm">
-                <Mail className="w-5 h-5 text-primary shrink-0" />
-                <a href="mailto:contact@somiren.com" className="hover:text-primary transition-colors">contact@somiren.com</a>
+              <li className="flex items-center gap-3 text-limestone/75 text-sm">
+                <Mail className="w-5 h-5 text-ochre shrink-0" />
+                <a href="mailto:contact@somiren.com" className="hover:text-ochre transition-colors">contact@somiren.com</a>
               </li>
             </ul>
-            <Button onClick={() => setLocation("/contact")} className="w-full bg-primary text-black hover:bg-primary/90 rounded-none tracking-widest font-bold">
+            <Button onClick={() => setLocation("/contact")} className="w-full bg-ochre text-malachite-deep hover:bg-ochre/90 rounded-md font-bold h-11">
               {f.ctaContact}
             </Button>
           </div>
         </div>
 
-        <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="text-sm text-gray-500">{f.copyright}</div>
-          <div className="flex gap-4 text-sm text-gray-500">
-            <a href="#" className="hover:text-white transition-colors">{f.legal}</a>
+        <div className="pt-8 border-t border-limestone/15 flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="text-sm text-limestone/60">{f.copyright}</div>
+          <div className="flex gap-4 text-sm text-limestone/60">
+            <a href="#" className="hover:text-limestone transition-colors">{f.legal}</a>
             <span>|</span>
-            <a href="#" className="hover:text-white transition-colors">{f.privacy}</a>
+            <a href="#" className="hover:text-limestone transition-colors">{f.privacy}</a>
           </div>
         </div>
       </div>

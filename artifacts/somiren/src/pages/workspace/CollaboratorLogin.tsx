@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Loader2, LockKeyhole } from "lucide-react";
-import { Redirect, useLocation } from "wouter";
+import { Link, Redirect, useLocation } from "wouter";
 import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
+import heroImg from "@/assets/hero.png";
 
 function localizeLoginError(message: string, lang: "fr" | "en"): string {
   const localized = localizeApiMessage(message, lang);
@@ -118,11 +119,33 @@ export default function CollaboratorLogin() {
     }
   }
 
+  const errorBox = error && (
+    <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive">
+      {localizeLoginError(error, lang)}{retryLogin ? ` ${w("Veuillez recommencer la connexion.", "Please start the sign-in process again.")}` : ""}
+    </p>
+  );
+  const inputClass = "h-12 w-full rounded-md border border-input bg-card px-4 text-foreground outline-none transition-colors focus:border-malachite focus:ring-2 focus:ring-malachite/20";
+  const labelClass = "mb-2 block text-[13px] font-semibold text-foreground/80";
+  const submitClass = "flex h-12 w-full items-center justify-center gap-2 rounded-md bg-malachite font-bold text-limestone transition-colors hover:bg-malachite-deep disabled:opacity-50";
+
   return (
-    <main className="relative flex min-h-[100dvh] items-center justify-center bg-background px-4 py-20">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/10 via-background to-background" />
-      <section className="relative w-full max-w-[440px] border border-[#3d2f1f] bg-[#0a0a0a] p-8 md:p-10">
-        <div className="absolute right-4 top-4 flex items-center gap-1" role="group" aria-label={w("Choisir la langue", "Choose language")}>
+    <main className="grid min-h-[100dvh] bg-limestone lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <aside className="relative hidden overflow-hidden bg-malachite-deep text-limestone lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <img src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" draggable={false} />
+        <div className="absolute inset-0 bg-gradient-to-b from-malachite-deep/70 via-malachite-deep/40 to-malachite-deep" />
+        <Link href="/" className="relative flex items-center gap-3 text-limestone">
+          <span className="grid h-10 w-10 place-items-center rounded-md bg-malachite"><img src="/logo.svg" alt="" className="h-6 w-6" /></span>
+          <span className="font-serif text-2xl font-semibold">SOMIREN S.A.</span>
+        </Link>
+        <div className="relative max-w-md">
+          <span className="sm-eyebrow sm-light">{w("Accès confidentiel", "Confidential access")}</span>
+          <p className="sm-display mt-5 text-5xl">{w("Espace Collaborateur", "Collaborator workspace")}</p>
+          <p className="mt-5 text-limestone/75">{w("Connexion réservée aux comptes créés par la Direction.", "Sign-in is limited to accounts created by Management.")}</p>
+        </div>
+      </aside>
+
+      <section className="relative flex items-center justify-center px-4 py-20 sm:px-8">
+        <div className="absolute right-4 top-4 flex items-center gap-1 rounded-md border border-border bg-card p-1" role="group" aria-label={w("Choisir la langue", "Choose language")}>
           {(["fr", "en"] as const).map(language => (
             <button
               key={language}
@@ -130,110 +153,83 @@ export default function CollaboratorLogin() {
               onClick={() => setLang(language)}
               aria-pressed={lang === language}
               aria-label={language === "fr" ? w("Afficher en français", "Display in French") : w("Afficher en anglais", "Display in English")}
-              className={`rounded px-2 py-1 text-xs font-semibold transition-colors ${lang === language ? "bg-primary text-black" : "text-white/55 hover:text-white"}`}
+              className={`min-h-9 rounded px-3 font-mono text-xs font-semibold transition-colors ${lang === language ? "bg-malachite text-limestone" : "text-foreground/60 hover:text-foreground"}`}
             >
               {language.toUpperCase()}
             </button>
           ))}
         </div>
-        <img src="/logo.svg" alt="Somiren" className="mx-auto mb-5 h-12 w-12" />
-        <div className="mb-8 text-center">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-primary">{w("Accès confidentiel", "Confidential access")}</p>
-          <h1 className="font-serif text-2xl font-bold text-white">
-            {twoFactorRequired ? w("Vérification de sécurité", "Security verification") : w("Espace Collaborateur", "Collaborator workspace")}
-          </h1>
-          <p className="mt-2 text-sm text-white/55">
-            {twoFactorRequired
-              ? w("Saisissez le code de votre application ou un code de secours.", "Enter a code from your authenticator app or a recovery code.")
-              : w("Connexion réservée aux comptes créés par la Direction.", "Sign-in is limited to accounts created by Management.")}
-          </p>
+        <div className="w-full max-w-[420px]">
+          <Link href="/" className="mb-10 flex items-center gap-3 lg:hidden">
+            <span className="grid h-10 w-10 place-items-center rounded-md bg-malachite"><img src="/logo.svg" alt="Somiren" className="h-6 w-6" /></span>
+            <span className="font-serif text-xl font-semibold text-foreground">SOMIREN S.A.</span>
+          </Link>
+          <div className="mb-8">
+            <div className="mb-3 flex items-center gap-2">
+              <span className={`h-1.5 w-8 rounded-full ${twoFactorRequired ? "bg-malachite/30" : "bg-ochre"}`} />
+              <span className={`h-1.5 w-8 rounded-full ${twoFactorRequired ? "bg-ochre" : "bg-malachite/15"}`} />
+            </div>
+            <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-ochre-ink">{w("Accès confidentiel", "Confidential access")}</p>
+            <h1 className="sm-display text-4xl text-foreground">
+              {twoFactorRequired ? w("Vérification de sécurité", "Security verification") : w("Espace Collaborateur", "Collaborator workspace")}
+            </h1>
+            <p className="mt-3 text-[15px] text-muted-foreground">
+              {twoFactorRequired
+                ? w("Saisissez le code de votre application ou un code de secours.", "Enter a code from your authenticator app or a recovery code.")
+                : w("Connexion réservée aux comptes créés par la Direction.", "Sign-in is limited to accounts created by Management.")}
+            </p>
+          </div>
+          {twoFactorRequired ? (
+            <form onSubmit={handleVerify} className="space-y-5">
+              <div>
+                <label htmlFor="collaborator-two-factor-code" className={labelClass}>
+                  {w("Code d'authentification ou code de secours", "Authenticator code or recovery code")}
+                </label>
+                <input
+                  id="collaborator-two-factor-code"
+                  type="text"
+                  inputMode="text"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  className={`${inputClass} text-center font-mono text-lg tracking-[0.3em]`}
+                />
+                <p className="mt-2 text-xs text-muted-foreground">{w("Les codes de secours ne peuvent être utilisés qu'une seule fois.", "Recovery codes can only be used once.")}</p>
+              </div>
+              {errorBox}
+              <button type="submit" disabled={submitting || isLoading || !code.trim()} className={submitClass}>
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
+                {w("Vérifier et se connecter", "Verify and sign in")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBackToPassword()}
+                disabled={submitting}
+                className="w-full py-2 text-sm font-semibold text-malachite underline underline-offset-4 transition-colors hover:text-malachite-deep disabled:opacity-50"
+              >
+                {w("Retour au mot de passe", "Back to password")}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div>
+                <label htmlFor="collaborator-email" className={labelClass}>{w("Adresse e-mail", "Email address")}</label>
+                <input id="collaborator-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} className={inputClass} />
+              </div>
+              <div>
+                <label htmlFor="collaborator-password" className={labelClass}>{w("Mot de passe", "Password")}</label>
+                <input id="collaborator-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className={inputClass} />
+              </div>
+              {errorBox}
+              <button type="submit" disabled={submitting || isLoading} className={submitClass}>
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
+                {w("Se connecter", "Sign in")}
+              </button>
+            </form>
+          )}
         </div>
-        {twoFactorRequired ? (
-          <form onSubmit={handleVerify} className="space-y-5">
-            <div>
-              <label htmlFor="collaborator-two-factor-code" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/60">
-                {w("Code d'authentification ou code de secours", "Authenticator code or recovery code")}
-              </label>
-              <input
-                id="collaborator-two-factor-code"
-                type="text"
-                inputMode="text"
-                autoComplete="one-time-code"
-                autoFocus
-                required
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                className="h-12 w-full border border-[#3d2f1f] bg-[#141414] px-4 text-center text-white outline-none transition-colors focus:border-primary"
-              />
-              <p className="mt-2 text-xs text-white/45">{w("Les codes de secours ne peuvent être utilisés qu'une seule fois.", "Recovery codes can only be used once.")}</p>
-            </div>
-            {error && (
-              <p role="alert" className="border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                {localizeLoginError(error, lang)}{retryLogin ? ` ${w("Veuillez recommencer la connexion.", "Please start the sign-in process again.")}` : ""}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={submitting || isLoading || !code.trim()}
-              className="flex h-12 w-full items-center justify-center gap-2 bg-primary font-semibold uppercase tracking-wider text-black transition-opacity disabled:opacity-50"
-            >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
-              {w("Vérifier et se connecter", "Verify and sign in")}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleBackToPassword()}
-              disabled={submitting}
-              className="w-full py-2 text-sm text-white/60 underline underline-offset-4 transition-colors hover:text-white disabled:opacity-50"
-            >
-              {w("Retour au mot de passe", "Back to password")}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label htmlFor="collaborator-email" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/60">
-                {w("Adresse e-mail", "Email address")}
-              </label>
-              <input
-                id="collaborator-email"
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="h-12 w-full border border-[#3d2f1f] bg-[#141414] px-4 text-white outline-none transition-colors focus:border-primary"
-              />
-            </div>
-            <div>
-              <label htmlFor="collaborator-password" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/60">
-                {w("Mot de passe", "Password")}
-              </label>
-              <input
-                id="collaborator-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="h-12 w-full border border-[#3d2f1f] bg-[#141414] px-4 text-white outline-none transition-colors focus:border-primary"
-              />
-            </div>
-            {error && (
-              <p role="alert" className="border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                {localizeLoginError(error, lang)}{retryLogin ? ` ${w("Veuillez recommencer la connexion.", "Please start the sign-in process again.")}` : ""}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={submitting || isLoading}
-              className="flex h-12 w-full items-center justify-center gap-2 bg-primary font-semibold uppercase tracking-wider text-black transition-opacity disabled:opacity-50"
-            >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}
-              {w("Se connecter", "Sign in")}
-            </button>
-          </form>
-        )}
       </section>
     </main>
   );

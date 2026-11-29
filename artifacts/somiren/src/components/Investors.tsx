@@ -12,20 +12,17 @@ export default function Investors() {
   const inv = t.investors;
 
   return (
-    <section id="investisseurs" className="py-24 bg-background relative overflow-hidden">
+    <section id="investisseurs" className="py-20 md:py-28 bg-background relative overflow-hidden">
       <div className="container mx-auto px-4 md:px-8 relative z-10">
-        <div className="bg-[#0B0B0B] border border-primary/20 p-8 md:p-12 lg:p-16 relative overflow-hidden rounded-xl shadow-2xl">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px] rounded-full" />
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-primary/3 blur-[80px] rounded-full" />
+        <div className="bg-card border border-border border-t-4 border-t-ochre p-8 md:p-12 lg:p-16 relative overflow-hidden rounded-xl shadow-md">
+          <span className="sm-eyebrow mb-5">{inv.eyebrow}</span>
 
-          <div className="text-primary text-xs font-bold tracking-[0.2em] uppercase mb-4">{inv.eyebrow}</div>
-
-          <h2 className="text-3xl md:text-5xl font-serif font-bold mb-6">
-            <span className="text-white">{inv.title1} </span>
-            <span className="text-primary">{inv.title2}</span>
+          <h2 className="sm-display text-4xl md:text-5xl mt-5 mb-6">
+            <span className="text-foreground">{inv.title1} </span>
+            <span className="italic text-malachite">{inv.title2}</span>
           </h2>
 
-          <p className="text-gray-400 text-base md:text-lg leading-relaxed mb-12 max-w-3xl">{inv.subtitle}</p>
+          <p className="text-foreground/70 text-base md:text-lg leading-relaxed mb-12 max-w-3xl">{inv.subtitle}</p>
 
           <div className="grid lg:grid-cols-2 gap-12 lg:gap-24 items-start">
             <motion.div
@@ -39,23 +36,23 @@ export default function Investors() {
                   const Icon = icons[i];
                   return (
                     <div key={i} className="flex gap-4">
-                      <div className="shrink-0 mt-1"><Icon className="w-5 h-5 text-primary" /></div>
+                      <div className="shrink-0 mt-1"><span className="grid place-items-center w-9 h-9 rounded-md bg-malachite text-limestone"><Icon className="w-4 h-4" /></span></div>
                       <div>
-                        <div className="text-white font-bold mb-1">{pt.title}</div>
-                        <p className="text-gray-400 text-sm leading-relaxed">{pt.desc}</p>
+                        <div className="text-foreground font-bold mb-1">{pt.title}</div>
+                        <p className="text-foreground/70 text-sm leading-relaxed">{pt.desc}</p>
                       </div>
                     </div>
                   );
                 })}
               </div>
 
-              <div className="border-t border-white/10 pt-8 mb-8">
-                <p className="text-gray-400 text-sm leading-relaxed">{inv.dossierText}</p>
+              <div className="border-t border-border pt-8 mb-8">
+                <p className="text-foreground/70 text-sm leading-relaxed">{inv.dossierText}</p>
               </div>
 
               <Button
                 onClick={() => setLocation("/contact?subject=investisseurs")}
-                className="bg-primary text-black hover:bg-primary/90 rounded-none px-8 py-6 font-bold uppercase tracking-wider"
+                className="sm-btn-ore rounded-md px-8 h-12 font-bold"
               >
                 {inv.cta}
               </Button>
@@ -69,11 +66,11 @@ export default function Investors() {
               className="grid grid-cols-2 gap-4 md:gap-6"
             >
               {inv.stats.map((stat, i) => (
-                <div key={i} className="bg-black/50 border border-white/10 p-6 flex flex-col items-start gap-1 hover:border-primary/50 transition-colors">
-                  <div className="w-2 h-2 bg-primary rounded-full mb-2" />
-                  <div className="text-xl md:text-2xl font-bold text-white">{stat.val}</div>
-                  <div className="text-xs text-primary uppercase tracking-wider font-semibold leading-tight">{stat.label}</div>
-                  <div className="text-xs text-gray-500 mt-1">{stat.sub}</div>
+                <div key={i} className="bg-limestone border border-border rounded-lg p-6 flex flex-col items-start gap-1 hover:border-malachite/40 transition-colors">
+                  <div className="w-6 h-1 bg-ochre mb-3" />
+                  <div className="text-xl md:text-2xl font-serif font-semibold text-malachite">{stat.val}</div>
+                  <div className="text-xs text-ochre-ink uppercase tracking-wider font-semibold leading-tight">{stat.label}</div>
+                  <div className="text-xs text-muted-foreground mt-1">{stat.sub}</div>
                 </div>
               ))}
             </motion.div>

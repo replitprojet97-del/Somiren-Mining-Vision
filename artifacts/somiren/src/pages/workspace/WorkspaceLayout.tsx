@@ -32,8 +32,8 @@ export default function WorkspaceLayout() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#F3F5F7]">
-        <Loader2 className="h-8 w-8 animate-spin" style={{ color: "#B4713B" }} />
+      <div className="flex min-h-[100dvh] items-center justify-center bg-limestone">
+        <Loader2 className="h-8 w-8 animate-spin" style={{ color: "#17533f" }} />
       </div>
     );
   }
@@ -41,11 +41,11 @@ export default function WorkspaceLayout() {
   if (error || !me) {
     const accessDenied = (error as { status?: number } | null)?.status === 403;
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#F3F5F7] px-4">
-        <div className="w-full max-w-lg border border-red-200 bg-white p-8 text-center rounded-lg shadow-sm">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-limestone px-4">
+        <div className="w-full max-w-lg border border-red-200 bg-card p-8 text-center rounded-xl shadow-sm">
           <AlertCircle className="mx-auto mb-4 h-10 w-10 text-red-500" />
-          <h1 className="text-2xl font-bold text-[#1B242C]">{accessDenied ? w("Accès refusé", "Access denied") : w("Chargement temporairement impossible", "Temporarily unable to load")}</h1>
-          <p className="mt-3 text-sm text-[#5B6B76]">
+          <h1 className="text-2xl font-bold text-foreground font-serif">{accessDenied ? w("Accès refusé", "Access denied") : w("Chargement temporairement impossible", "Temporarily unable to load")}</h1>
+          <p className="mt-3 text-sm text-muted-foreground">
             {accessDenied
               ? w("Ce compte n’est pas autorisé à accéder à l’espace collaborateur Somiren.", "This account is not authorized to access the Somiren collaborator workspace.")
               : error?.message ? localizeApiMessage(error.message, lang) : w("Impossible de charger votre espace. Veuillez réessayer.", "Unable to load your workspace. Please try again.")}
@@ -59,7 +59,7 @@ export default function WorkspaceLayout() {
             type="button"
             onClick={() => void logout().then(() => { window.location.href = "/"; }).catch((error) => toast.error(error instanceof Error ? localizeApiMessage(error.message, lang) : w("Déconnexion impossible.", "Unable to sign out.")))}
             className="mt-6 px-5 py-2.5 text-sm font-semibold text-white rounded-md transition-colors"
-            style={{ background: "#0E2233" }}
+            style={{ background: "#0c2a20" }}
           >
             {w("Se déconnecter", "Sign out")}
           </button>
@@ -83,7 +83,7 @@ export default function WorkspaceLayout() {
             <Route path="/espace-collaborateur/agenda"><div className="sr-route-page"><Agenda /></div></Route>
             <Route path="/espace-collaborateur/video" />
             <Route path="/espace-collaborateur/comms"><div className="sr-route-page"><Comms /></div></Route>
-            <Route path="/espace-collaborateur/documents"><div className="sr-route-page"><Inbox /><details className="mt-6 rounded-lg bg-white p-4"><summary className="cursor-pointer text-sm font-semibold">{w("Bibliothèque des dossiers", "Case document library")}</summary><div className="mt-4"><Documents /></div></details></div></Route>
+            <Route path="/espace-collaborateur/documents"><div className="sr-route-page"><Inbox /><details className="mt-6 rounded-xl border border-border bg-card p-4"><summary className="cursor-pointer text-sm font-semibold">{w("Bibliothèque des dossiers", "Case document library")}</summary><div className="mt-4"><Documents /></div></details></div></Route>
             <Route path="/espace-collaborateur/support"><div className="sr-route-page"><Support /></div></Route>
             <Route path="/espace-collaborateur/profile"><div className="sr-route-page"><Profile /></div></Route>
             <Route path="/espace-collaborateur/notes"><div className="sr-route-page"><Notes /></div></Route>

@@ -1,135 +1,59 @@
-import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useLang } from "@/contexts/LanguageContext";
 import imgRock from "@/assets/team-rock-benon.jpg";
-import imgNuria from "@/assets/team-nuria-warm.png";
-import imgIbrahim from "@/assets/team-ibrahim.png";
-import imgWeiChen from "@/assets/team-wei-chen.png";
-import imgAissa from "@/assets/team-aissa.png";
-import imgMoussa from "@/assets/team-moussa.png";
 
 const names = ["Rock Benon", "Nuria M. Rodriguez", "Ibrahim Maman", "Wei Chen", "Aïssa K. Saley", "Moussa Garba"];
-const photos = [imgRock, imgNuria, imgIbrahim, imgWeiChen, imgAissa, imgMoussa];
 
 export default function Team() {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
   const { t } = useLang();
   const tm = t.team;
 
-  useEffect(() => {
-    const update = () => setIsMobile(window.innerWidth < 768);
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const onScroll = () => {
-      const card = el.querySelector<HTMLElement>("[data-card]");
-      if (!card) return;
-      const cardWidth = card.offsetWidth + 24;
-      const idx = Math.round(el.scrollLeft / cardWidth);
-      setActiveIndex(Math.min(names.length - 1, Math.max(0, idx)));
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    if (!isMobile) return;
-    const id = setInterval(() => {
-      const el = scrollerRef.current;
-      if (!el) return;
-      const card = el.querySelector<HTMLElement>("[data-card]");
-      if (!card) return;
-      const cardWidth = card.offsetWidth + 24;
-      const next = (Math.round(el.scrollLeft / cardWidth) + 1) % names.length;
-      el.scrollTo({ left: next * cardWidth, behavior: "smooth" });
-    }, 4500);
-    return () => clearInterval(id);
-  }, [isMobile]);
-
-  const scrollByDir = (dir: -1 | 1) => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const card = el.querySelector<HTMLElement>("[data-card]");
-    if (!card) return;
-    el.scrollBy({ left: dir * (card.offsetWidth + 24), behavior: "smooth" });
-  };
-
-  const goTo = (i: number) => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const card = el.querySelector<HTMLElement>("[data-card]");
-    if (!card) return;
-    el.scrollTo({ left: i * (card.offsetWidth + 24), behavior: "smooth" });
-  };
-
   return (
-    <section id="equipe" className="py-24 bg-background">
+    <section id="equipe" className="py-20 md:py-28 bg-background">
       <div className="container mx-auto px-4 md:px-8">
-        <div className="flex items-end justify-between mb-12">
-          <motion.h2
-            initial={{ opacity: 0, y: 20 }}
+        <motion.h2
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="sm-display text-4xl md:text-5xl text-foreground mb-12"
+        >
+          {tm.sectionTitle}
+        </motion.h2>
+
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          <motion.figure
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="text-3xl md:text-4xl font-bold text-white uppercase tracking-[0.1em]"
+            className="lg:col-span-4 max-w-sm w-full"
+            data-testid="card-team-director"
           >
-            {tm.sectionTitle}
-          </motion.h2>
-          <div className="hidden md:flex gap-2">
-            <Button variant="outline" size="icon" onClick={() => scrollByDir(-1)} aria-label={tm.prev} className="rounded-none border-white/20 text-white hover:bg-primary hover:text-black">
-              <ChevronLeft className="w-5 h-5" />
-            </Button>
-            <Button variant="outline" size="icon" onClick={() => scrollByDir(1)} aria-label={tm.next} className="rounded-none border-white/20 text-white hover:bg-primary hover:text-black">
-              <ChevronRight className="w-5 h-5" />
-            </Button>
-          </div>
-        </div>
+            <div className="aspect-[3/4] overflow-hidden rounded-tl-2xl rounded-br-[2.5rem] bg-sandstone">
+              <img src={imgRock} alt={names[0]} draggable={false} className="w-full h-full object-cover pointer-events-none select-none" />
+            </div>
+            <figcaption className="mt-5 border-l-4 border-ochre pl-4">
+              <div className="font-serif text-2xl font-semibold text-foreground">{names[0]}</div>
+              <div className="text-sm font-semibold text-ochre-ink mt-1">{tm.members[0].role}</div>
+            </figcaption>
+          </motion.figure>
 
-        <div ref={scrollerRef} className="overflow-x-auto pb-8 hide-scrollbar snap-x snap-mandatory scroll-smooth -mx-4 px-4 md:mx-0 md:px-0">
-          <div className="flex gap-6 w-max">
-            {names.map((name, idx) => (
-              <motion.div
-                key={idx}
-                data-card
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
+          <ol className="lg:col-span-8 border-t border-border">
+            {names.slice(1).map((name, i) => (
+              <motion.li
+                key={name}
+                initial={{ opacity: 0, x: 12 }}
+                whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: idx * 0.08 }}
-                className="snap-center w-[88vw] sm:w-80 md:w-72 relative aspect-[3/4] border border-white/10 group overflow-hidden rounded-sm"
+                transition={{ delay: i * 0.05 }}
+                className="grid grid-cols-[3rem_minmax(0,1fr)] md:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-x-4 gap-y-1 items-baseline py-6 border-b border-border"
+                data-testid={`row-team-${i + 1}`}
               >
-                <img
-                  src={photos[idx]}
-                  alt={name}
-                  draggable={false}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 pointer-events-none select-none"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-90 group-hover:opacity-100 transition-opacity" />
-                <div className="absolute bottom-0 inset-x-0 p-6 md:translate-y-4 md:group-hover:translate-y-0 md:transition-transform">
-                  <h3 className="text-xl font-bold text-white mb-1">{name}</h3>
-                  <div className="text-sm text-primary font-medium">{tm.members[idx].role}</div>
-                </div>
-              </motion.div>
+                <span className="font-mono text-sm text-ochre-ink font-semibold">{String(i + 2).padStart(2, "0")}</span>
+                <span className="font-serif text-xl md:text-2xl font-semibold text-foreground">{name}</span>
+                <span className="col-start-2 md:col-start-3 text-[15px] text-malachite font-semibold">{tm.members[i + 1].role}</span>
+              </motion.li>
             ))}
-          </div>
-        </div>
-
-        <div className="flex md:hidden justify-center gap-2 mt-2">
-          {names.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => goTo(i)}
-              aria-label={tm.goTo(i + 1)}
-              className={`h-1.5 rounded-full transition-all ${i === activeIndex ? "w-6 bg-primary" : "w-1.5 bg-white/30"}`}
-            />
-          ))}
+          </ol>
         </div>
       </div>
     </section>

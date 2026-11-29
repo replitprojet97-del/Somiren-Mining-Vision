@@ -14,52 +14,55 @@ export default function Activities() {
   const act = t.activities;
 
   return (
-    <section id="activites" className="py-24 bg-[#050505]">
+    <section id="activites" className="py-20 md:py-28 bg-sandstone/60 border-y border-border">
       <div className="container mx-auto px-4 md:px-8">
-        <div className="text-center mb-16">
+        <div className="grid lg:grid-cols-12 gap-6 mb-14 items-end">
           <motion.h2
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="inline-block text-3xl md:text-4xl font-bold text-primary uppercase tracking-[0.1em]"
+            className="lg:col-span-6 sm-display text-4xl md:text-5xl text-foreground"
           >
             {act.sectionTitle}
-            <div className="h-0.5 w-1/2 bg-primary mx-auto mt-4" />
           </motion.h2>
-          <p className="text-gray-400 mt-6 max-w-2xl mx-auto text-sm md:text-base leading-relaxed">
+          <p className="lg:col-span-6 text-foreground/70 text-base md:text-lg leading-relaxed lg:border-l-2 lg:border-ochre lg:pl-6">
             {act.sectionSubtitle}
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <ol className="grid md:grid-cols-2 gap-x-8 gap-y-10">
           {act.items.map((item, idx) => {
             const Icon = icons[idx];
             return (
-              <motion.div
+              <motion.li
                 key={idx}
-                initial={{ opacity: 0, y: 30 }}
+                initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: idx * 0.1, duration: 0.6 }}
-                className="group relative aspect-[4/5] overflow-hidden border border-white/10"
+                transition={{ delay: idx * 0.06, duration: 0.5 }}
+                className="group grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-5 items-start bg-card rounded-xl border border-border p-3 hover:shadow-md transition-shadow"
               >
-                <img
-                  src={images[idx]}
-                  alt={item.title}
-                  draggable={false}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 pointer-events-none select-none"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/10 transition-opacity group-hover:opacity-95" />
-                <div className="absolute inset-0 p-6 flex flex-col justify-end">
-                  <Icon className="w-8 h-8 text-primary mb-3" />
-                  <h3 className="text-lg font-bold text-white mb-1 tracking-wide group-hover:text-primary transition-colors">{item.title}</h3>
-                  <p className="text-xs text-primary/80 font-semibold mb-3 opacity-100 group-hover:opacity-0 transition-opacity duration-200">{item.short}</p>
-                  <p className="text-xs text-gray-300 leading-relaxed opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">{item.desc}</p>
+                <div className="relative aspect-[4/5] overflow-hidden rounded-lg">
+                  <img
+                    src={images[idx]}
+                    alt={item.title}
+                    draggable={false}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 pointer-events-none select-none"
+                  />
                 </div>
-              </motion.div>
+                <div className="py-2 pr-2">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="font-mono text-sm text-ochre-ink font-semibold">{String(idx + 1).padStart(2, "0")}</span>
+                    <span className="grid place-items-center w-9 h-9 rounded-md bg-malachite text-limestone"><Icon className="w-4 h-4" aria-hidden="true" /></span>
+                  </div>
+                  <h3 className="font-serif text-xl md:text-2xl font-semibold text-foreground mb-1 leading-tight">{item.title}</h3>
+                  <p className="text-[13px] font-semibold text-malachite mb-3">{item.short}</p>
+                  <p className="text-sm text-foreground/70 leading-relaxed">{item.desc}</p>
+                </div>
+              </motion.li>
             );
           })}
-        </div>
+        </ol>
       </div>
     </section>
   );
