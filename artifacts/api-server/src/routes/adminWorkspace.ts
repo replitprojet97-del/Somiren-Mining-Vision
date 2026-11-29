@@ -21,6 +21,7 @@ import { z } from "zod";
 import { createCollaboratorSession, getWorkspaceActor, hashCollaboratorPassword } from "./collaboratorAuth";
 import { consumeUpload, createDownloadUrl, getConsumedAsset } from "./privateMedia";
 import { isConfidentialAdminRole, isValidAudioMessage } from "./privateMediaValidation";
+import { resolveAdminLoginPassword } from "./adminLoginConfig";
 import {
   canAssignCollaboratorAccess, deriveRolePermissions, isUserManager, mergeWorkspaceReadPermission,
   normalizeCollaboratorEmail, hasSupportedRolePermissions, addsUserManagementPermissions,
@@ -99,7 +100,7 @@ router.post("/admin/login", rateLimit({
   message: { error: "Trop de tentatives. Réessayez dans 15 minutes." },
 }), async (req, res): Promise<void> => {
   const body = z.object({ password: z.string().min(1).max(1024) }).safeParse(req.body);
-  const password = process.env.ADMIN_PASSWORD;
+  const password = resolveAdminLoginPassword(process.env);
   if (!password) { res.status(503).json({ error: "Admin non configuré." }); return; }
   if (!body.success || !safePasswordEquals(body.data.password, password)) { res.status(401).json({ error: "Mot de passe incorrect." }); return; }
   const [admin] = await db.select().from(collaboratorsTable).where(eq(collaboratorsTable.email, BOOTSTRAP_ADMIN_EMAIL)).limit(1);
