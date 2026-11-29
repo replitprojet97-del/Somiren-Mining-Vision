@@ -14,3 +14,9 @@ Conserver les informations existantes de la V1, notamment l’année de créatio
 **Why:** L’utilisateur a explicitement refusé que ses informations soient supprimées sous prétexte que l’agent ne les jugerait pas valides.
 
 **How to apply:** Traiter le contenu existant comme la base de la refonte. Ne pas supprimer, masquer ou remplacer ces informations pour défaut de vérification indépendante ; la V2 doit en améliorer la présentation.
+
+« Tu peux toujours enrichir le site avec des informations suivant le projet. Mais aucune régression. »
+
+**Why:** L’utilisateur autorise l’enrichissement du site tout en exigeant la préservation de l’existant.
+
+**How to apply:** Ajouter des contenus cohérents avec le projet sans supprimer ni dégrader les informations, visuels, fonctionnalités, permissions ou parcours existants.
