@@ -143,3 +143,45 @@ uri = "file://artifacts/somiren/src/assets/team-moussa.jpg"
 type = "image"
 title = "African man wearing a white hard hat and safety vest industrial background"
 logical_id = "3a9f84a2-b07a-493e-900e-3796ed86d46f"
+
+[[outputs]]
+id = "avKLhNeYSmlfe0vd04jk9"
+uri = "file://.agents/outputs/document-layout-check/exemple-somiren.pdf"
+type = "pdf"
+title = "Exemple PDF SOMIREN — nouvelle mise en page"
+description = "Document fictif : logo fourni, identification, signature et pagination. Aucune donnée métier réelle."
+logical_id = "db462b1f-8058-49f7-9a2f-80b75b4688cd"
+content_hash = "sha256:4181f315cd8c576590e756cec85b99fcede6c2915656fbb2e132b99021635e62"
+size = 43751
+mtime_ms = 1795956658442
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:524a6f23-fe63-4bf6-9580-61f84752f582/db462b1f-8058-49f7-9a2f-80b75b4688cd/ae7e48af-f1cc-42cd-9989-3c01c4fa795f"
+storage_version_token = "1795956944957391"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "Pr-6WmLa0AyxNM47buWmb"
+uri = "file://.agents/outputs/document-layout-check/exemple-somiren.docx"
+type = "word_document"
+title = "Exemple Word SOMIREN modifiable"
+description = "Version DOCX du même brouillon fictif, avec en-tête, pied de page et numérotation."
+logical_id = "0fd32c95-7ff2-471f-8435-ff533cff3c32"
+content_hash = "sha256:fa5eb9687c3e3f5da86f53490d0af5a7afe0437749a34c80b57abadc3ddfabe1"
+size = 52615
+mtime_ms = 1795956658518
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:524a6f23-fe63-4bf6-9580-61f84752f582/0fd32c95-7ff2-471f-8435-ff533cff3c32/59ecf8b8-3afd-4556-943c-303e27e93ec9"
+storage_version_token = "1795956945625840"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "JFq64NKra7R-joRWd1Tl8"
+uri = "file://.agents/outputs/document-layout-check/exemple-somiren.xlsx"
+type = "table"
+title = "Exemple Excel SOMIREN"
+description = "Tableau fictif avec logo, blocs d’identification, valeurs numériques et mise en page d’impression."
+logical_id = "2febdc8c-c2ef-42b5-b97f-f4488428bb47"
+content_hash = "sha256:6b90320ff9d9ee99b156e570106455ad059a82f88d068a8c568e74a79c7b5791"
+size = 49226
+mtime_ms = 1795956658582
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:524a6f23-fe63-4bf6-9580-61f84752f582/2febdc8c-c2ef-42b5-b97f-f4488428bb47/acceba8a-c592-4ff3-9152-45864ad8d59f"
+storage_version_token = "1795956946237445"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

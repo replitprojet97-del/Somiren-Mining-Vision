@@ -101,7 +101,7 @@ export async function renderPdf(template: TemplateForRender, draft: DocumentDraf
     { text: right[1], style: "metaValue" },
   ]);
   const content: Array<Record<string, unknown>> = [
-    { text: draft.title.toLocaleUpperCase("fr-FR"), style: "title" },
+    { text: draft.title, style: "title" },
     ...(draft.subject ? [{ text: draft.subject, style: "subtitle" }] : []),
     {
       table: {
@@ -245,7 +245,7 @@ function docxMetaCell(text: string, label = false): TableCell {
 export async function renderDocx(template: TemplateForRender, draft: DocumentDraft): Promise<Buffer> {
   const children: Array<Paragraph | Table> = [
     new Paragraph({
-      text: draft.title.toLocaleUpperCase("fr-FR"),
+      text: draft.title,
       style: "SOMIRENTitle",
       spacing: { before: 80, after: 80 },
     }),
@@ -324,6 +324,7 @@ export async function renderDocx(template: TemplateForRender, draft: DocumentDra
         default: new Header({
           children: [new Paragraph({
             children: [new ImageRun({
+              type: "png",
               data: SOMIREN_LETTERHEAD_BYTES,
               transformation: { width: 212, height: 37 },
             })],
@@ -339,9 +340,9 @@ export async function renderDocx(template: TemplateForRender, draft: DocumentDra
               children: [
                 new TextRun({ text: SOMIREN_TAGLINE, color: SOMIREN_NAVY.slice(1), size: 14 }),
                 new TextRun({ text: "     ·     Page ", color: SOMIREN_MUTED.slice(1), size: 14 }),
-                PageNumber.CURRENT,
+                new TextRun({ children: [PageNumber.CURRENT], size: 14 }),
                 new TextRun({ text: " / ", color: SOMIREN_MUTED.slice(1), size: 14 }),
-                PageNumber.TOTAL_PAGES,
+                new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 14 }),
               ],
               border: { top: { color: SOMIREN_GOLD.slice(1), size: 8, space: 6, style: BorderStyle.SINGLE } },
               spacing: { after: 35 },
@@ -385,10 +386,11 @@ export async function renderXlsx(template: TemplateForRender, draft: DocumentDra
   });
   sheet.columns = [{ width: 26 }, { width: 46 }, { width: 23 }, { width: 40 }];
   sheet.mergeCells("A1:B2");
+  sheet.getCell("A1").value = "";
   sheet.mergeCells("C1:D1");
   sheet.mergeCells("C2:D2");
-  const logoId = workbook.addImage({ buffer: SOMIREN_LETTERHEAD_BYTES, extension: "png" });
-  sheet.addImage(logoId, { tl: { col: 0.08, row: 0.12 }, br: { col: 1.85, row: 1.78 } });
+  const logoId = workbook.addImage({ base64: SOMIREN_LETTERHEAD_DATA_URI, extension: "png" });
+  sheet.addImage(logoId, "A1:B2");
   sheet.getCell("C1").value = template.title.toLocaleUpperCase("fr-FR");
   sheet.getCell("C1").font = { bold: true, size: 15, color: { argb: `FF${SOMIREN_NAVY.slice(1)}` } };
   sheet.getCell("C1").alignment = { vertical: "middle", wrapText: true };

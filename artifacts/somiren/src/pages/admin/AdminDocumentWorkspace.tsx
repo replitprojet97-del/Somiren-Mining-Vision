@@ -8,6 +8,7 @@ import { uploadPrivateFile, openPrivateMedia, downloadPrivateMedia } from "@/lib
 import { C, Feedback, Field, GhostBtn, Input, PrimaryBtn, SectionCard, Select, Textarea, Pill } from "./shared";
 import { useAdminApi } from "./api";
 import { MAX_DOC_BYTES } from "@/types/media";
+import letterhead from "@/assets/somiren-letterhead.png";
 
 type FieldType = "text" | "textarea" | "date" | "number" | "currency";
 type Block = { id: string; type: "heading" | "paragraph" | "field" | "signature"; text?: string; fieldId?: string };
@@ -368,26 +369,40 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
         </SectionCard>
       </div>
       <section className="min-w-0 rounded-lg border bg-white" style={{ borderColor: C.line }} aria-live="polite">
-        <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: C.line }}><div><p className="text-[10px] font-bold uppercase tracking-[.17em]" style={{ color: C.accent }}>APERÇU STRUCTURÉ</p><h2 className="mt-1 text-[15px] font-semibold" style={{ color: C.navy }}>Rendu du brouillon</h2></div><Pill tone="info">{currentTemplate?.outputFormat?.toUpperCase() || "AUCUN MODÈLE"}</Pill></div>
-        <div className="max-h-[75vh] overflow-auto p-5">
+        <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: C.line }}><div><p className="text-[10px] font-bold uppercase tracking-[.17em]" style={{ color: C.accent }}>APERÇU DOCUMENTAIRE</p><h2 className="mt-1 text-[15px] font-semibold" style={{ color: C.navy }}>Papier à en-tête SOMIREN</h2><p className="mt-1 text-[11px]" style={{ color: C.inkSoft }}>Contenu actualisé pendant la saisie · pagination définitive dans le fichier exporté.</p></div><Pill tone="info">{currentTemplate?.outputFormat?.toUpperCase() || "AUCUN MODÈLE"}</Pill></div>
+        <div className="max-h-[75vh] overflow-auto bg-[#E9EEF4] p-3 sm:p-5">
           {!currentTemplate ? <div className="py-10 text-center"><FileText className="mx-auto mb-3" size={28} style={{ color: C.inkFaint }} /><p className="text-sm" style={{ color: C.inkSoft }}>L’aperçu suivra la définition du modèle sélectionné.</p></div> :
-            <article className="mx-auto max-w-[620px] space-y-5">
-              <div className="border-b-2 pb-4" style={{ borderColor: C.navy }}><p className="text-[10px] font-bold tracking-[.16em]" style={{ color: C.accent }}>SOMIREN · DOCUMENT ADMINISTRATIF</p><h3 className="mt-3 text-xl font-semibold" style={{ color: C.navy }}>{draft.title || currentTemplate.title}</h3>
-                <div className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-xs" style={{ color: C.inkSoft }}>{[
-                  ["Référence", draft.reference], ["Date", draft.documentDate], ["Destinataire", draft.recipient], ["Objet", draft.subject],
-                ].filter(([, value]) => value).map(([label, value]: any) => <p key={label}><strong style={{ color: C.ink }}>{label} :</strong> {value}</p>)}</div>
+            <article data-testid="document-letterhead-preview" className="mx-auto flex min-h-[800px] max-w-[620px] flex-col bg-white px-5 py-7 shadow-md sm:px-8" style={{ fontFamily: "Arial, sans-serif", color: "#253544" }}>
+              <header className="mb-5 border-b-[3px] border-[#D2AF55] pb-2">
+                <img data-testid="img-document-letterhead" src={letterhead} alt="SOMIREN S.A. — Excellence minière, avenir durable" className="h-auto w-[212px] max-w-full" />
+              </header>
+              <div className="mb-5">
+                <h3 className="text-[17px] font-bold uppercase leading-snug text-[#102E4C]">{draft.title || currentTemplate.title}</h3>
+                {draft.subject && <p className="mb-3 mt-1 text-[11px] leading-relaxed text-[#667482]">{draft.subject}</p>}
+                <table className="mt-3 w-full table-fixed border-collapse text-[10px] leading-relaxed">
+                  <tbody>{[
+                    [["Référence", draft.reference], ["Date", draft.documentDate]],
+                    [["Destinataire", draft.recipient], ["Objet", draft.subject]],
+                    [["Signataire", draft.signatory], ["Type de document", currentTemplate.title]],
+                  ].map((pair, index) => <tr key={index}>{pair.map(([label, value]) => <td key={label} className="border border-[#CCD5DD] p-2 align-top">
+                    <span className="mb-0.5 block font-bold text-[#102E4C]">{label}</span><span className="break-words">{value || "—"}</span>
+                  </td>)}</tr>)}</tbody>
+                </table>
               </div>
-              {currentTemplate.definition.sections.map(section => <div key={section.id} className="space-y-3">
-                <h4 className="border-b pb-2 text-sm font-bold" style={{ color: C.navy, borderColor: C.line }}>{resolvePreviewText(section.title, draft)}</h4>
+              {currentTemplate.definition.sections.map(section => <div key={section.id} className="mb-4 space-y-3">
+                <h4 className="border-b border-[#D2AF55] pb-1 text-[13px] font-bold text-[#102E4C]">{resolvePreviewText(section.title, draft)}</h4>
                 {section.blocks.map(block => {
                   const target = currentTemplate.definition.fields.find(f => f.id === block.fieldId);
                   if (block.type === "heading") return <h5 key={block.id} className="text-sm font-semibold" style={{ color: C.ink }}>{resolvePreviewText(block.text || "", draft)}</h5>;
                   if (block.type === "paragraph") return <p key={block.id} className="whitespace-pre-wrap text-sm leading-6" style={{ color: C.inkSoft }}>{resolvePreviewText(block.text || "", draft)}</p>;
-                  if (block.type === "signature") return <div key={block.id} className="mt-8 min-h-20 border-t pt-2 text-sm" style={{ borderColor: C.line, color: C.inkSoft }}>{resolvePreviewText(block.text || "Signature", draft)}<p className="mt-1 font-medium" style={{ color: C.ink }}>{draft.values[block.fieldId || ""] || " "}</p></div>;
-                  return <div key={block.id} className="grid grid-cols-[minmax(100px,.35fr)_1fr] gap-3 border-b border-dashed py-2 text-sm" style={{ borderColor: C.line }}><span className="font-medium" style={{ color: C.inkSoft }}>{target?.label || "Champ"}</span><span className="min-h-5 whitespace-pre-wrap" style={{ color: C.ink }}>{draft.values[block.fieldId || ""] || "—"}</span></div>;
+                  if (block.type === "signature") return <div key={block.id} className="ml-auto mt-8 min-h-24 w-[190px] max-w-full text-right text-xs text-[#102E4C]"><p className="font-semibold">{resolvePreviewText(block.text || "Signature", draft)}</p><div className="mt-3 border-t border-[#D2AF55] pt-1"><p className="font-bold">{draft.values[block.fieldId || ""] || " "}</p></div></div>;
+                  return <div key={block.id} className="py-1 text-xs leading-relaxed"><p className="mb-1 font-bold text-[#102E4C]">{target?.label || "Champ"} :</p><p className="min-h-5 whitespace-pre-wrap text-[#253544]">{draft.values[block.fieldId || ""] || "—"}</p></div>;
                 })}
               </div>)}
-              {currentTemplate.definition.footer && <footer className="border-t pt-3 text-xs" style={{ color: C.inkSoft, borderColor: C.line }}>{resolvePreviewText(currentTemplate.definition.footer, draft)}</footer>}
+              <footer className="mt-auto border-t border-[#D2AF55] pt-2 text-[8px] leading-relaxed text-[#667482]">
+                <p className="text-[#102E4C]">SOMIREN S.A. · Excellence minière, avenir durable</p>
+                {currentTemplate.definition.footer && <p className="mt-1">{resolvePreviewText(currentTemplate.definition.footer, draft)}</p>}
+              </footer>
             </article>}
         </div>
       </section>

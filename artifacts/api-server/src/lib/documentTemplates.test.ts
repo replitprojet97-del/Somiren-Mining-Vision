@@ -59,6 +59,7 @@ test("the shared draft values feed PDF and editable DOCX output", async () => {
   const pdf = await renderPdf(template, draft);
   assert.ok(pdf.subarray(0, 5).equals(Buffer.from("%PDF-")));
   assert.ok(pdf.includes(Buffer.from("%%EOF")));
+  assert.ok(pdf.includes(Buffer.from("/Subtype /Image")), "PDF must embed the institutional letterhead image");
 
   const docx = await renderDocx(template, draft);
   const extracted = await mammoth.extractRawText({ buffer: docx });
@@ -96,6 +97,9 @@ test("financial template renders a readable XLSX without turning text into formu
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(Buffer.from(bytes) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
   const sheet = workbook.worksheets[0]!;
+  assert.equal(sheet.getImages().length, 1, "Spreadsheet must embed the institutional letterhead");
+  assert.equal(sheet.pageSetup.fitToWidth, 1);
+  assert.match(sheet.headerFooter.oddFooter ?? "", /Page &P \/ &N/);
   const amount = sheet.getRows(1, sheet.rowCount)!.find(row => row.getCell(1).text === "Montant")?.getCell(2);
   assert.equal(amount?.value, "=1+1");
   assert.equal(amount?.type, ExcelJS.ValueType.String);
