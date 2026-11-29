@@ -153,6 +153,7 @@ export type DocumentTemplateSection = {
 };
 
 export type DocumentTemplateDefinition = {
+  nativeWord?: { assetId: string; fileName: string; revision: number; tokens: string[] };
   version: 1;
   fields: DocumentTemplateField[];
   sections: DocumentTemplateSection[];

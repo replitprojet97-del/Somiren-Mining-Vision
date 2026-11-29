@@ -11,6 +11,120 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /admin/document-management/word-templates:
+    post:
+      operationId: createNativeWordTemplate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NativeWordTemplateImport" }
+      responses:
+        "201":
+          description: Private source registered as an independent reusable Word template
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NativeWordTemplateResult" }
+        "400": { description: Invalid input or unavailable private upload }
+        "401": { description: Sign-in required }
+        "403": { description: Confidential administrator access required }
+        "409": { description: Upload already consumed }
+        "422": { description: Unsafe or unsupported Word file }
+  /admin/document-management/templates/{id}/word-source:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: downloadNativeWordSource
+      responses:
+        "200":
+          description: Original immutable Word source
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: { type: string, format: binary }
+        "400": { description: Invalid identifier }
+        "401": { description: Sign-in required }
+        "403": { description: Confidential administrator access required }
+        "404": { description: Word template not found }
+        "503": { description: Private storage unavailable }
+    post:
+      operationId: replaceNativeWordSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NativeWordSourceReplacement" }
+      responses:
+        "200":
+          description: Source version changed explicitly; existing document copies stay unchanged
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NativeWordTemplateResult" }
+        "400": { description: Invalid identifier or upload }
+        "401": { description: Sign-in required }
+        "403": { description: Confidential administrator access required }
+        "409": { description: Source revision changed or upload already consumed }
+        "422": { description: Unsafe or unsupported Word file }
+  /admin/document-management/templates/{id}/render:
+    post:
+      operationId: renderAdminDocumentTemplate
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: format, in: query, schema: { type: string, enum: [docx, pdf] }, description: Optional native Word output format; structured templates retain their configured format }
+        - { name: preview, in: query, schema: { type: string, enum: ["1"] }, description: Native Word PDF preview may contain unfilled fields; department authorization still applies }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminDocumentDraftInput" }
+      responses:
+        "200":
+          description: Independent rendered copy; never modifies the source
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400": { description: "Invalid draft, output format or associations" }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator permission or department authorization required }
+        "404": { description: Template not found or inactive }
+        "422": { description: Rendering failed or conversion is busy }
+        "503": { description: Private source unavailable }
+  /admin/document-management/documents/{id}/pdf:
+    get:
+      operationId: downloadNativeWordCopyPdf
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: PDF converted from the saved Word copy, not from its template
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "400": { description: Invalid identifier }
+        "401": { description: Sign-in required }
+        "403": { description: Confidential administrator access required }
+        "422": { description: "Unsafe document, conversion busy or converter unavailable" }
+        "503": { description: Private copy unavailable }
+  /admin/document-management/documents/{id}/word-revision:
+    post:
+      operationId: reviseNativeWordCopy
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NativeWordCopyRevision" }
+      responses:
+        "200":
+          description: Only the independent copy's file changed; all associations are retained
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NativeWordRevisionResult" }
+        "400": { description: Invalid identifier or unavailable private upload }
+        "401": { description: Sign-in required }
+        "403": { description: Confidential administrator access required }
+        "409": { description: "Copy changed since it was opened, or copy is not DOCX" }
+        "422": { description: Unsafe or unsupported Word file }
   /admin/tasks:
     get:
       operationId: listAdminTasks
@@ -1230,6 +1344,68 @@ paths:
         "409": { description: Name already used }
 components:
   schemas:
+    NativeWordTemplateImport:
+      type: object
+      additionalProperties: false
+      required: [assetId, title, category, departmentIds]
+      properties:
+        assetId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 180 }
+        category: { type: string, minLength: 1, maxLength: 80 }
+        departmentIds:
+          type: array
+          maxItems: 100
+          items: { type: integer, minimum: 1 }
+    NativeWordSourceReplacement:
+      type: object
+      additionalProperties: false
+      required: [assetId, revision]
+      properties:
+        assetId: { type: string, format: uuid }
+        revision: { type: integer, minimum: 1 }
+    NativeWordCopyRevision:
+      type: object
+      additionalProperties: false
+      required: [assetId, previousAssetId]
+      properties:
+        assetId: { type: string, format: uuid }
+        previousAssetId: { type: string, format: uuid }
+    NativeWordRevisionResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+    NativeWordTemplateResult:
+      type: object
+      required: [template]
+      properties:
+        template:
+          type: object
+          additionalProperties: true
+          required: [id, title, category, outputFormat, definition]
+          properties:
+            id: { type: integer }
+            title: { type: string }
+            category: { type: string }
+            outputFormat: { type: string, enum: [docx] }
+            definition: { type: object, additionalProperties: true }
+    AdminDocumentDraftInput:
+      type: object
+      additionalProperties: false
+      required: [title, departmentId]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        reference: { type: string, maxLength: 120, default: "" }
+        recipient: { type: string, maxLength: 300, default: "" }
+        subject: { type: string, maxLength: 500, default: "" }
+        signatory: { type: string, maxLength: 300, default: "" }
+        documentDate: { type: string, maxLength: 40, default: "" }
+        departmentId: { type: integer, minimum: 1 }
+        caseId: { type: [integer, "null"], minimum: 1, default: null }
+        taskId: { type: [integer, "null"], minimum: 1, default: null }
+        values:
+          type: object
+          additionalProperties: { type: string, maxLength: 10000 }
     WorkspaceTask:
       type: object
       required: [id, title, description, status, priority, assigneeId]

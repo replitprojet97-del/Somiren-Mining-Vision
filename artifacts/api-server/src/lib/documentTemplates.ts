@@ -18,6 +18,12 @@ const documentTemplateBlockSchema = z.discriminatedUnion("type", [
 
 export const documentTemplateDefinitionSchema = z.object({
   version: z.literal(1),
+  nativeWord: z.object({
+    assetId: z.string().uuid(),
+    fileName: z.string().min(1).max(255),
+    revision: z.number().int().positive(),
+    tokens: z.array(z.string().max(70)).max(66),
+  }).strict().optional(),
   fields: z.array(documentTemplateFieldSchema).max(60),
   sections: z.array(z.object({
     id: z.string().regex(idPattern),

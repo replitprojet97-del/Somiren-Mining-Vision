@@ -22,6 +22,7 @@ import type {
 import type {
   AdminConversationInput,
   AdminConversationList,
+  AdminDocumentDraftInput,
   AdminTaskInput,
   AdminTaskList,
   AdminTaskUpdate,
@@ -55,12 +56,18 @@ import type {
   MessageInput,
   MessageList,
   MessageResponse,
+  NativeWordCopyRevision,
+  NativeWordRevisionResult,
+  NativeWordSourceReplacement,
+  NativeWordTemplateImport,
+  NativeWordTemplateResult,
   NotificationList,
   PrivateFileUrl,
   PrivateUpload,
   PrivateUploadRequest,
   PrivateUploadUrl,
   RemoveWorkspaceProfilePhoto200,
+  RenderAdminDocumentTemplateParams,
   SalaryRecordInput,
   SalaryRecordResult,
   SalaryRecordUpdate,
@@ -121,6 +128,456 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getCreateNativeWordTemplateUrl = () => {
+
+
+
+
+  return `/api/admin/document-management/word-templates`
+}
+
+export const createNativeWordTemplate = async (nativeWordTemplateImport: NativeWordTemplateImport, options?: Parameters<typeof customFetch>[1]): Promise<NativeWordTemplateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<NativeWordTemplateResult>(getCreateNativeWordTemplateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(nativeWordTemplateImport)
+  }
+);}
+
+
+
+
+
+export const getCreateNativeWordTemplateMutationKey = () => ['createNativeWordTemplate'] as const;
+
+export const getCreateNativeWordTemplateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNativeWordTemplate>>, TError,CreateNativeWordTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createNativeWordTemplate>>, TError,CreateNativeWordTemplateMutationVariables, TContext> => {
+
+const mutationKey = getCreateNativeWordTemplateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNativeWordTemplate>>, CreateNativeWordTemplateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createNativeWordTemplate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNativeWordTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof createNativeWordTemplate>>>
+    export type CreateNativeWordTemplateMutationBody = BodyType<NativeWordTemplateImport>
+    export type CreateNativeWordTemplateMutationError = ErrorType<void>
+    export type CreateNativeWordTemplateMutationVariables = {data: BodyType<NativeWordTemplateImport>}
+
+    export const useCreateNativeWordTemplate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNativeWordTemplate>>, TError,CreateNativeWordTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createNativeWordTemplate>>,
+        TError,
+        CreateNativeWordTemplateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateNativeWordTemplateMutationOptions(options));
+    }
+
+export const getDownloadNativeWordSourceUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/document-management/templates/${id}/word-source`
+}
+
+export const downloadNativeWordSource = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadNativeWordSourceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadNativeWordSourceQueryKey = (id: number,) => {
+    return [
+    `/api/admin/document-management/templates/${id}/word-source`
+    ] as const;
+    }
+
+
+export const getDownloadNativeWordSourceQueryOptions = <TData = Awaited<ReturnType<typeof downloadNativeWordSource>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadNativeWordSource>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadNativeWordSourceQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadNativeWordSource>>> = ({ signal }) => downloadNativeWordSource(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadNativeWordSource>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadNativeWordSourceQueryResult = NonNullable<Awaited<ReturnType<typeof downloadNativeWordSource>>>
+export type DownloadNativeWordSourceQueryError = ErrorType<void>
+
+
+
+export function useDownloadNativeWordSource<TData = Awaited<ReturnType<typeof downloadNativeWordSource>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadNativeWordSource>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadNativeWordSourceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReplaceNativeWordSourceUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/document-management/templates/${id}/word-source`
+}
+
+export const replaceNativeWordSource = async (id: number,
+    nativeWordSourceReplacement: NativeWordSourceReplacement, options?: Parameters<typeof customFetch>[1]): Promise<NativeWordTemplateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<NativeWordTemplateResult>(getReplaceNativeWordSourceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(nativeWordSourceReplacement)
+  }
+);}
+
+
+
+
+
+export const getReplaceNativeWordSourceMutationKey = () => ['replaceNativeWordSource'] as const;
+
+export const getReplaceNativeWordSourceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceNativeWordSource>>, TError,ReplaceNativeWordSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceNativeWordSource>>, TError,ReplaceNativeWordSourceMutationVariables, TContext> => {
+
+const mutationKey = getReplaceNativeWordSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceNativeWordSource>>, ReplaceNativeWordSourceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  replaceNativeWordSource(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceNativeWordSourceMutationResult = NonNullable<Awaited<ReturnType<typeof replaceNativeWordSource>>>
+    export type ReplaceNativeWordSourceMutationBody = BodyType<NativeWordSourceReplacement>
+    export type ReplaceNativeWordSourceMutationError = ErrorType<void>
+    export type ReplaceNativeWordSourceMutationVariables = {id: number;data: BodyType<NativeWordSourceReplacement>}
+
+    export const useReplaceNativeWordSource = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceNativeWordSource>>, TError,ReplaceNativeWordSourceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof replaceNativeWordSource>>,
+        TError,
+        ReplaceNativeWordSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceNativeWordSourceMutationOptions(options));
+    }
+
+export const getRenderAdminDocumentTemplateUrl = (id: number,
+    params?: RenderAdminDocumentTemplateParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/document-management/templates/${id}/render?${stringifiedParams}` : `/api/admin/document-management/templates/${id}/render`
+}
+
+export const renderAdminDocumentTemplate = async (id: number,
+    adminDocumentDraftInput: AdminDocumentDraftInput,
+    params?: RenderAdminDocumentTemplateParams, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<Blob>(getRenderAdminDocumentTemplateUrl(id,params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminDocumentDraftInput)
+  }
+);}
+
+
+
+
+
+export const getRenderAdminDocumentTemplateMutationKey = () => ['renderAdminDocumentTemplate'] as const;
+
+export const getRenderAdminDocumentTemplateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renderAdminDocumentTemplate>>, TError,RenderAdminDocumentTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof renderAdminDocumentTemplate>>, TError,RenderAdminDocumentTemplateMutationVariables, TContext> => {
+
+const mutationKey = getRenderAdminDocumentTemplateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renderAdminDocumentTemplate>>, RenderAdminDocumentTemplateMutationVariables> = (props) => {
+          const {id,data,params} = props ?? {};
+
+          return  renderAdminDocumentTemplate(id,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenderAdminDocumentTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof renderAdminDocumentTemplate>>>
+    export type RenderAdminDocumentTemplateMutationBody = BodyType<AdminDocumentDraftInput>
+    export type RenderAdminDocumentTemplateMutationError = ErrorType<void>
+    export type RenderAdminDocumentTemplateMutationVariables = {id: number;data: BodyType<AdminDocumentDraftInput>;params?: RenderAdminDocumentTemplateParams}
+
+    export const useRenderAdminDocumentTemplate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renderAdminDocumentTemplate>>, TError,RenderAdminDocumentTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof renderAdminDocumentTemplate>>,
+        TError,
+        RenderAdminDocumentTemplateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRenderAdminDocumentTemplateMutationOptions(options));
+    }
+
+export const getDownloadNativeWordCopyPdfUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/document-management/documents/${id}/pdf`
+}
+
+export const downloadNativeWordCopyPdf = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadNativeWordCopyPdfUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadNativeWordCopyPdfQueryKey = (id: number,) => {
+    return [
+    `/api/admin/document-management/documents/${id}/pdf`
+    ] as const;
+    }
+
+
+export const getDownloadNativeWordCopyPdfQueryOptions = <TData = Awaited<ReturnType<typeof downloadNativeWordCopyPdf>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadNativeWordCopyPdf>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadNativeWordCopyPdfQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadNativeWordCopyPdf>>> = ({ signal }) => downloadNativeWordCopyPdf(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadNativeWordCopyPdf>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadNativeWordCopyPdfQueryResult = NonNullable<Awaited<ReturnType<typeof downloadNativeWordCopyPdf>>>
+export type DownloadNativeWordCopyPdfQueryError = ErrorType<void>
+
+
+
+export function useDownloadNativeWordCopyPdf<TData = Awaited<ReturnType<typeof downloadNativeWordCopyPdf>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadNativeWordCopyPdf>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadNativeWordCopyPdfQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviseNativeWordCopyUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/document-management/documents/${id}/word-revision`
+}
+
+export const reviseNativeWordCopy = async (id: number,
+    nativeWordCopyRevision: NativeWordCopyRevision, options?: Parameters<typeof customFetch>[1]): Promise<NativeWordRevisionResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<NativeWordRevisionResult>(getReviseNativeWordCopyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(nativeWordCopyRevision)
+  }
+);}
+
+
+
+
+
+export const getReviseNativeWordCopyMutationKey = () => ['reviseNativeWordCopy'] as const;
+
+export const getReviseNativeWordCopyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviseNativeWordCopy>>, TError,ReviseNativeWordCopyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviseNativeWordCopy>>, TError,ReviseNativeWordCopyMutationVariables, TContext> => {
+
+const mutationKey = getReviseNativeWordCopyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviseNativeWordCopy>>, ReviseNativeWordCopyMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reviseNativeWordCopy(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviseNativeWordCopyMutationResult = NonNullable<Awaited<ReturnType<typeof reviseNativeWordCopy>>>
+    export type ReviseNativeWordCopyMutationBody = BodyType<NativeWordCopyRevision>
+    export type ReviseNativeWordCopyMutationError = ErrorType<void>
+    export type ReviseNativeWordCopyMutationVariables = {id: number;data: BodyType<NativeWordCopyRevision>}
+
+    export const useReviseNativeWordCopy = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviseNativeWordCopy>>, TError,ReviseNativeWordCopyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviseNativeWordCopy>>,
+        TError,
+        ReviseNativeWordCopyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviseNativeWordCopyMutationOptions(options));
+    }
 
 export const getListAdminTasksUrl = () => {
 

@@ -8,6 +8,143 @@
 import * as zod from 'zod';
 
 
+export const createNativeWordTemplateBodyTitleMax = 180;
+
+export const createNativeWordTemplateBodyCategoryMax = 80;
+
+
+export const createNativeWordTemplateBodyDepartmentIdsMax = 100;
+
+
+
+export const CreateNativeWordTemplateBody = zod.object({
+  "assetId": zod.string().uuid(),
+  "title": zod.string().min(1).max(createNativeWordTemplateBodyTitleMax),
+  "category": zod.string().min(1).max(createNativeWordTemplateBodyCategoryMax),
+  "departmentIds": zod.array(zod.number().int().min(1)).max(createNativeWordTemplateBodyDepartmentIdsMax)
+})
+
+export const CreateNativeWordTemplateResponse = zod.object({
+  "template": zod.object({
+  "id": zod.number().int(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "outputFormat": zod.enum(['docx']),
+  "definition": zod.record(zod.string(), zod.unknown())
+})
+})
+
+
+
+
+
+export const DownloadNativeWordSourceParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const DownloadNativeWordSourceResponse = zod.unknown()
+
+
+
+
+
+export const ReplaceNativeWordSourceParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+
+
+
+export const ReplaceNativeWordSourceBody = zod.object({
+  "assetId": zod.string().uuid(),
+  "revision": zod.number().int().min(1)
+})
+
+export const ReplaceNativeWordSourceResponse = zod.object({
+  "template": zod.object({
+  "id": zod.number().int(),
+  "title": zod.string(),
+  "category": zod.string(),
+  "outputFormat": zod.enum(['docx']),
+  "definition": zod.record(zod.string(), zod.unknown())
+})
+})
+
+
+export const RenderAdminDocumentTemplateQueryParams = zod.object({
+  "format": zod.enum(['docx', 'pdf']).optional().describe('Optional native Word output format; structured templates retain their configured format'),
+  "preview": zod.enum(['1']).optional().describe('Native Word PDF preview may contain unfilled fields; department authorization still applies')
+})
+
+export const renderAdminDocumentTemplateBodyTitleMax = 300;
+
+export const renderAdminDocumentTemplateBodyReferenceDefault = ``;
+export const renderAdminDocumentTemplateBodyReferenceMax = 120;
+
+export const renderAdminDocumentTemplateBodyRecipientDefault = ``;
+export const renderAdminDocumentTemplateBodyRecipientMax = 300;
+
+export const renderAdminDocumentTemplateBodySubjectDefault = ``;
+export const renderAdminDocumentTemplateBodySubjectMax = 500;
+
+export const renderAdminDocumentTemplateBodySignatoryDefault = ``;
+export const renderAdminDocumentTemplateBodySignatoryMax = 300;
+
+export const renderAdminDocumentTemplateBodyDocumentDateDefault = ``;
+export const renderAdminDocumentTemplateBodyDocumentDateMax = 40;
+
+
+export const renderAdminDocumentTemplateBodyCaseIdDefault = null;
+
+export const renderAdminDocumentTemplateBodyTaskIdDefault = null;
+
+export const renderAdminDocumentTemplateBodyValuesMaxOne = 10000;
+
+
+
+export const RenderAdminDocumentTemplateBody = zod.object({
+  "title": zod.string().min(1).max(renderAdminDocumentTemplateBodyTitleMax),
+  "reference": zod.string().max(renderAdminDocumentTemplateBodyReferenceMax).default(renderAdminDocumentTemplateBodyReferenceDefault),
+  "recipient": zod.string().max(renderAdminDocumentTemplateBodyRecipientMax).default(renderAdminDocumentTemplateBodyRecipientDefault),
+  "subject": zod.string().max(renderAdminDocumentTemplateBodySubjectMax).default(renderAdminDocumentTemplateBodySubjectDefault),
+  "signatory": zod.string().max(renderAdminDocumentTemplateBodySignatoryMax).default(renderAdminDocumentTemplateBodySignatoryDefault),
+  "documentDate": zod.string().max(renderAdminDocumentTemplateBodyDocumentDateMax).default(renderAdminDocumentTemplateBodyDocumentDateDefault),
+  "departmentId": zod.number().int().min(1),
+  "caseId": zod.number().int().min(1).nullish().default(renderAdminDocumentTemplateBodyCaseIdDefault),
+  "taskId": zod.number().int().min(1).nullish().default(renderAdminDocumentTemplateBodyTaskIdDefault),
+  "values": zod.record(zod.string(), zod.string().max(renderAdminDocumentTemplateBodyValuesMaxOne)).optional()
+})
+
+export const RenderAdminDocumentTemplateResponse = zod.unknown()
+
+
+
+
+
+export const DownloadNativeWordCopyPdfParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const DownloadNativeWordCopyPdfResponse = zod.unknown()
+
+
+
+
+
+export const ReviseNativeWordCopyParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const ReviseNativeWordCopyBody = zod.object({
+  "assetId": zod.string().uuid(),
+  "previousAssetId": zod.string().uuid()
+})
+
+export const ReviseNativeWordCopyResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
 export const ListAdminTasksResponse = zod.object({
   "tasks": zod.array(zod.object({
   "id": zod.number().int(),

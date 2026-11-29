@@ -9,3 +9,4 @@
 - [ExcelJS buffer typing](exceljs-buffer-typing.md) — ExcelJS 4.4.0's load signature disagrees with Node's generic Buffer type; keep a narrow boundary cast.
 - [Development-only testing](development-only-testing.md) — use isolated development credentials; never touch production without explicit validation.
 - [Document references](document-reference-policy.md) — supplied files guide institutional document styling, not template business data or live records.
+- [Native Word scope](native-word-scope.md) — preserve source DOCX designs; edit fields in admin and advanced layouts in Word, without changing reusable sources through document edits.

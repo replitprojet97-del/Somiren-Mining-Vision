@@ -110,7 +110,7 @@ export async function consumeUpload(
   assetId: string,
   uploaderId: number,
   kind: "document" | "audio" | "video",
-  purpose: "document" | "document-return" | "message-audio" | "meeting-video",
+  purpose: "document" | "document-template" | "document-return" | "message-audio" | "meeting-video",
 ): Promise<UploadAsset | undefined> {
   const [asset] = await tx.select().from(privateUploadsTable).where(and(
     eq(privateUploadsTable.id, assetId),
@@ -198,12 +198,12 @@ export async function readCompletedDocumentUpload(assetId: string, uploaderId: n
   return bytes ? { asset, bytes } : undefined;
 }
 
-export async function readConsumedPrivateDocument(assetId: string): Promise<{ asset: UploadAsset; bytes: Uint8Array } | undefined> {
+export async function readConsumedPrivateDocument(assetId: string, purpose: "document" | "document-template" = "document"): Promise<{ asset: UploadAsset; bytes: Uint8Array } | undefined> {
   const [asset] = await db.select().from(privateUploadsTable).where(and(
     eq(privateUploadsTable.id, assetId),
     eq(privateUploadsTable.kind, "document"),
     eq(privateUploadsTable.status, "consumed"),
-    eq(privateUploadsTable.purpose, "document"),
+    eq(privateUploadsTable.purpose, purpose),
   )).limit(1);
   if (!asset) return undefined;
   const bytes = await readPrivateDocumentBytes(asset);

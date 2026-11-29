@@ -9,13 +9,18 @@ import { C, Feedback, Field, GhostBtn, Input, PrimaryBtn, SectionCard, Select, T
 import { useAdminApi } from "./api";
 import { MAX_DOC_BYTES } from "@/types/media";
 import letterhead from "@/assets/somiren-letterhead.png";
+import WordTemplateImport from "./word/WordTemplateImport";
+import NativeSourceActions, { NativeBadge } from "./word/NativeSourceActions";
+import NativePdfPreview from "./word/NativePdfPreview";
+import LibraryWordActions, { isDocxDocument } from "./word/LibraryWordActions";
+import { fetchBlob, isNativeTemplate, saveBlob, type NativeWord } from "./word/wordApi";
 
 type FieldType = "text" | "textarea" | "date" | "number" | "currency";
 type Block = { id: string; type: "heading" | "paragraph" | "field" | "signature"; text?: string; fieldId?: string };
 type DocField = { id: string; label: string; type: FieldType; required: boolean };
 type Template = {
   id: number; title: string; category: string; outputFormat: "pdf" | "docx" | "xlsx";
-  definition: { version: 1; footer: string; fields: DocField[]; sections: { id: string; title: string; blocks: Block[] }[] };
+  definition: { version: 1; footer: string; fields: DocField[]; sections: { id: string; title: string; blocks: Block[] }[]; nativeWord?: NativeWord };
   departmentIds: number[]; isActive: boolean;
 };
 type Department = { id: number; name: string; description: string; isActive: boolean };
@@ -224,6 +229,20 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
     finally { setBusyId(null); }
   };
 
+  const downloadNativePdf = async () => {
+    if (!currentTemplate) return;
+    if (!draft.title.trim() || !draft.departmentId) { setError("Saisissez un titre et sélectionnez un service destinataire."); return; }
+    if (currentTemplate.definition.fields.some(field => field.required && !String(draft.values[field.id] || "").trim())) {
+      setError("Complétez tous les champs obligatoires du modèle. L’aperçu reste disponible avec des champs incomplets."); return;
+    }
+    setBusyId("render-pdf"); setError(""); setNotice("");
+    try {
+      saveBlob(await fetchBlob(`/admin/document-management/templates/${currentTemplate.id}/render?format=pdf`, { method: "POST", body: draft }), safeFileName(draft.title, "pdf"));
+      setNotice("Le PDF a été généré et téléchargé.");
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusyId(null); }
+  };
+
   const saveGenerated = async () => {
     if (!currentTemplate) { setError("Sélectionnez un modèle avant d’enregistrer."); return; }
     if (!draft.title.trim() || !draft.departmentId) { setError("Saisissez un titre et sélectionnez un service destinataire."); return; }
@@ -297,6 +316,14 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
     finally { setBusyId(null); }
   };
 
+  const currentNative = isNativeTemplate(currentTemplate);
+  const selectedDepartment = departments.find(d => d.id === Number(draft.departmentId));
+  const nativePreviewBlocked = !currentTemplate ? "" :
+    !draft.departmentId ? "Sélectionnez le service destinataire pour générer l’aperçu réel." :
+    !selectedDepartment?.isActive ? "Le service sélectionné est désactivé : aperçu indisponible." :
+    currentTemplate.departmentIds?.length && !currentTemplate.departmentIds.includes(Number(draft.departmentId)) ? "Ce modèle n’est pas associé au service sélectionné." :
+    !currentTemplate.isActive ? "Ce modèle est inactif : aperçu indisponible." : "";
+
   if (loading) return <div className="space-y-4" aria-label="Chargement de l’espace documentaire">
     <div className="h-9 w-64 animate-pulse rounded" style={{ background: "#E4E9ED" }} />
     <div className="h-36 animate-pulse rounded-lg" style={{ background: "#E4E9ED" }} />
@@ -363,12 +390,13 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
             {!currentTemplate.definition.fields.length && <p className="text-sm" style={{ color: C.inkFaint }}>Ce modèle ne comporte aucun champ dynamique.</p>}
           </div>}
           <div className="mt-6 flex flex-wrap justify-end gap-2 border-t pt-4" style={{ borderColor: C.line }}>
-            <ControlButton icon={Download} disabled={!currentTemplate || !!busyId} onClick={renderDocument}>{busyId === "render" ? "Génération…" : "Générer et télécharger"}</ControlButton>
+            <ControlButton icon={Download} disabled={!currentTemplate || !!busyId} onClick={renderDocument}>{busyId === "render" ? "Génération…" : currentNative ? "Télécharger le DOCX" : "Générer et télécharger"}</ControlButton>
+            {currentNative && <ControlButton icon={Download} disabled={!!busyId} onClick={downloadNativePdf}>{busyId === "render-pdf" ? "Conversion…" : "Télécharger le PDF"}</ControlButton>}
             <PrimaryBtn icon={Save} disabled={!currentTemplate || !!busyId} onClick={saveGenerated}>{busyId === "generated" ? "Enregistrement…" : "Enregistrer dans la bibliothèque"}</PrimaryBtn>
           </div>
         </SectionCard>
       </div>
-      <section className="min-w-0 rounded-lg border bg-white" style={{ borderColor: C.line }} aria-live="polite">
+      {currentTemplate && currentNative ? <NativePdfPreview templateId={currentTemplate.id} draft={draft} blockedReason={nativePreviewBlocked} /> : <section className="min-w-0 rounded-lg border bg-white" style={{ borderColor: C.line }} aria-live="polite">
         <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: C.line }}><div><p className="text-[10px] font-bold uppercase tracking-[.17em]" style={{ color: C.accent }}>APERÇU DOCUMENTAIRE</p><h2 className="mt-1 text-[15px] font-semibold" style={{ color: C.navy }}>Papier à en-tête SOMIREN</h2><p className="mt-1 text-[11px]" style={{ color: C.inkSoft }}>Contenu actualisé pendant la saisie · pagination définitive dans le fichier exporté.</p></div><Pill tone="info">{currentTemplate?.outputFormat?.toUpperCase() || "AUCUN MODÈLE"}</Pill></div>
         <div className="max-h-[75vh] overflow-auto bg-[#E9EEF4] p-3 sm:p-5">
           {!currentTemplate ? <div className="py-10 text-center"><FileText className="mx-auto mb-3" size={28} style={{ color: C.inkFaint }} /><p className="text-sm" style={{ color: C.inkSoft }}>L’aperçu suivra la définition du modèle sélectionné.</p></div> :
@@ -405,15 +433,16 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
               </footer>
             </article>}
         </div>
-      </section>
+      </section>}
     </div>}
 
     {tab === "templates" && <div className="space-y-4">
+      <WordTemplateImport api={api} departments={departments} onError={setError} onImported={async message => { setNotice(message); await refresh(); }} />
       <SectionCard title="Modèles documentaires" action={<PrimaryBtn icon={Plus} onClick={() => { setError(""); setTemplateForm({ id: 0, title: "", category: "", outputFormat: "pdf", definition: emptyDefinition(), departmentIds: [], isActive: true }); }}>Créer un modèle</PrimaryBtn>}>
         {templates.length === 0 ? <EmptyMessage title="Aucun modèle disponible" detail="Créez une définition documentaire pour commencer." /> :
           <div className="divide-y" style={{ borderColor: C.line }}>{templates.map(t => <div key={t.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold" style={{ color: C.ink }}>{t.title}</h3><Pill tone={t.isActive ? "actif" : "neutral"}>{t.isActive ? "Actif" : "Inactif"}</Pill><Pill tone="info">{t.outputFormat.toUpperCase()}</Pill></div><p className="mt-1 text-xs" style={{ color: C.inkSoft }}>{t.category || "Sans catégorie"} · {t.definition?.fields?.length || 0} champ(s) · {(t.departmentIds || []).length} service(s)</p></div>
-            <div className="flex gap-2"><ControlButton icon={Eye} onClick={() => { chooseTemplate(t.id); setTab("compose"); }}>Aperçu / rédaction</ControlButton><ControlButton icon={Settings2} onClick={() => { setError(""); setTemplateForm(JSON.parse(JSON.stringify(t))); }}>Modifier</ControlButton></div>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold" style={{ color: C.ink }}>{t.title}</h3><Pill tone={t.isActive ? "actif" : "neutral"}>{t.isActive ? "Actif" : "Inactif"}</Pill><Pill tone="info">{t.outputFormat.toUpperCase()}</Pill>{t.definition?.nativeWord && <NativeBadge nativeWord={t.definition.nativeWord} />}</div><p className="mt-1 text-xs" style={{ color: C.inkSoft }}>{t.category || "Sans catégorie"} · {t.definition?.fields?.length || 0} champ(s) · {(t.departmentIds || []).length} service(s)</p></div>
+            <div className="flex flex-wrap gap-2">{isNativeTemplate(t) && <NativeSourceActions template={t} api={api} onError={setError} onDone={async message => { setNotice(message); await refresh(); }} />}<ControlButton icon={Eye} onClick={() => { chooseTemplate(t.id); setTab("compose"); }}>Aperçu / rédaction</ControlButton><ControlButton icon={Settings2} onClick={() => { setError(""); setTemplateForm(JSON.parse(JSON.stringify(t))); }}>Modifier</ControlButton></div>
           </div>)}</div>}
       </SectionCard>
     </div>}
@@ -456,7 +485,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
         {!filteredDocs.length ? <EmptyMessage title={documents.length ? "Aucun résultat" : "La bibliothèque est vide"} detail={documents.length ? "Essayez un autre terme de recherche." : "Les fichiers importés et documents générés apparaîtront ici."} /> :
           <div className="divide-y" style={{ borderColor: C.line }}>{filteredDocs.map(doc => <div key={doc.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-3"><div className="rounded-md p-2" style={{ color: C.navy, background: "#EFF3F6" }}><FileText size={18} /></div><div className="min-w-0"><h3 className="break-words font-semibold" style={{ color: C.ink }}>{doc.title || doc.fileName || "Document sans titre"}</h3><p className="mt-1 text-xs" style={{ color: C.inkSoft }}>{[doc.reference, doc.category, doc.department?.name, doc.case?.title, doc.author?.fullName, doc.format || doc.fileName, doc.createdAt && new Date(doc.createdAt).toLocaleDateString("fr-FR")].filter(Boolean).join(" · ")}</p></div></div>
-             <div className="flex flex-wrap gap-2"><ControlButton icon={Eye} disabled={busyId === `preview-${doc.id}` || (!doc.assetId && !doc.manualContent)} onClick={() => openDocumentPreview(doc)}>Aperçu</ControlButton><ControlButton icon={Download} disabled={!doc.assetId || busyId === `download-${doc.id}`} onClick={() => downloadDocument(doc)}>Télécharger</ControlButton><ControlButton icon={FileText} disabled={!doc.assetId || busyId === `open-${doc.id}`} onClick={() => openDocument(doc)}>Ouvrir</ControlButton></div>
+             <div className="flex flex-wrap gap-2"><ControlButton icon={Eye} disabled={busyId === `preview-${doc.id}` || (!doc.assetId && !doc.manualContent)} onClick={() => openDocumentPreview(doc)}>Aperçu</ControlButton><ControlButton icon={Download} disabled={!doc.assetId || busyId === `download-${doc.id}`} onClick={() => downloadDocument(doc)}>Télécharger</ControlButton><ControlButton icon={FileText} disabled={!doc.assetId || busyId === `open-${doc.id}`} onClick={() => openDocument(doc)}>Ouvrir</ControlButton>{isDocxDocument(doc) && <LibraryWordActions doc={doc} api={api} onError={setError} onDone={async message => { setNotice(message); await refresh(); }} />}</div>
           </div>)}</div>}
       </SectionCard>
     </div>}
@@ -497,11 +526,13 @@ function TemplateEditor({ template, departments, onChange, onSave, saving }: any
   const addField = () => setDef({ fields: [...definition.fields, { id: newId(), label: "", type: "text", required: false }] });
   const addSection = () => setDef({ sections: [...definition.sections, { id: newId(), title: "", blocks: [] }] });
   const updateSection = (index: number, next: any) => setDef({ sections: definition.sections.map((s: any, i: number) => i === index ? next : s) });
+  const native = Boolean(definition.nativeWord);
   return <div className="space-y-5">
+    {native && <div className="rounded-md border p-3 text-xs leading-relaxed" style={{ borderColor: "#EAD9B8", background: "#FFFBF3", color: C.amber }}>Modèle Word natif (source révision {definition.nativeWord.revision}, {definition.nativeWord.fileName}). La mise en page et les marqueurs se modifient dans Word, puis via « Remplacer la source ». Ici, seuls les libellés, types et caractère obligatoire des champs détectés sont modifiables.</div>}
     <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Titre du modèle *"><Input aria-label="Titre du modèle" value={template.title} onChange={(e: any) => change({ title: e.target.value })} /></Field>
       <Field label="Catégorie *"><Input aria-label="Catégorie du modèle" value={template.category} onChange={(e: any) => change({ category: e.target.value })} placeholder="Ex. Rapports d’exploitation" /></Field>
-      <Field label="Format de sortie"><Select aria-label="Format de sortie" value={template.outputFormat} onChange={(e: any) => change({ outputFormat: e.target.value })}><option value="pdf">PDF</option><option value="docx">DOCX</option><option value="xlsx">XLSX</option></Select></Field>
+      {!native && <Field label="Format de sortie"><Select aria-label="Format de sortie" value={template.outputFormat} onChange={(e: any) => change({ outputFormat: e.target.value })}><option value="pdf">PDF</option><option value="docx">DOCX</option><option value="xlsx">XLSX</option></Select></Field>}
       <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={template.isActive} onChange={(e: any) => change({ isActive: e.target.checked })} />Modèle actif</label>
       <Field label="Services associés" full><div className="grid gap-2 rounded-md border p-3 sm:grid-cols-2" style={{ borderColor: C.line }}>{departments.length ? departments.map((d: Department) => {
         const linked = template.departmentIds.includes(d.id);
@@ -512,12 +543,12 @@ function TemplateEditor({ template, departments, onChange, onSave, saving }: any
       }) : <span className="text-sm" style={{ color: C.inkSoft }}>Aucun service créé.</span>}</div></Field>
     </div>
     <div className="border-t pt-4" style={{ borderColor: C.line }}>
-      <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold" style={{ color: C.navy }}>Champs dynamiques</h3><p className="text-xs" style={{ color: C.inkSoft }}>Définissez les valeurs à compléter lors de la rédaction.</p></div><ControlButton icon={Plus} onClick={addField}>Ajouter un champ</ControlButton></div>
+      <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold" style={{ color: C.navy }}>Champs dynamiques</h3><p className="text-xs" style={{ color: C.inkSoft }}>Définissez les valeurs à compléter lors de la rédaction.</p></div>{!native && <ControlButton icon={Plus} onClick={addField}>Ajouter un champ</ControlButton>}</div>
       <div className="space-y-2">{definition.fields.map((field: DocField, i: number) => <div key={field.id} className="grid gap-2 rounded-md border p-3 sm:grid-cols-[1fr_160px_auto_auto]" style={{ borderColor: C.line }}>
         <Input aria-label={`Libellé du champ ${i + 1}`} placeholder="Libellé" value={field.label} onChange={(e: any) => setDef({ fields: definition.fields.map((f: DocField, j: number) => j === i ? { ...f, label: e.target.value } : f) })} />
         <Select aria-label={`Type du champ ${i + 1}`} value={field.type} onChange={(e: any) => setDef({ fields: definition.fields.map((f: DocField, j: number) => j === i ? { ...f, type: e.target.value } : f) })}><option value="text">Texte</option><option value="textarea">Paragraphe</option><option value="date">Date</option><option value="number">Nombre</option><option value="currency">Montant</option></Select>
         <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={field.required} onChange={(e: any) => setDef({ fields: definition.fields.map((f: DocField, j: number) => j === i ? { ...f, required: e.target.checked } : f) })} />Obligatoire</label>
-        <MoveActions label={`le champ ${i + 1}`} first={i === 0} last={i === definition.fields.length - 1} onUp={() => move(definition.fields, i, -1, fields => setDef({ fields }))} onDown={() => move(definition.fields, i, 1, fields => setDef({ fields }))} onRemove={() => {
+        {native ? <code className="self-center text-[11px]" style={{ color: C.inkSoft }}>{`{{field:${field.id}}}`}</code> : <MoveActions label={`le champ ${i + 1}`} first={i === 0} last={i === definition.fields.length - 1} onUp={() => move(definition.fields, i, -1, fields => setDef({ fields }))} onDown={() => move(definition.fields, i, 1, fields => setDef({ fields }))} onRemove={() => {
           const fieldId = field.id;
           const token = new RegExp(`\\{\\{\\s*(?:field:)?${fieldId}\\s*\\}\\}`, "g");
           const sections = definition.sections.map((section: any) => ({
@@ -528,10 +559,10 @@ function TemplateEditor({ template, departments, onChange, onSave, saving }: any
               .map((block: Block) => block.text ? { ...block, text: block.text.replace(token, "") } : block),
           }));
           setDef({ fields: definition.fields.filter((_: any, j: number) => j !== i), sections, footer: definition.footer.replace(token, "") });
-        }} />
+        }} />}
       </div>)}</div>
     </div>
-    <div className="border-t pt-4" style={{ borderColor: C.line }}>
+    {!native && <><div className="border-t pt-4" style={{ borderColor: C.line }}>
       <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold" style={{ color: C.navy }}>Sections et blocs</h3><p className="text-xs" style={{ color: C.inkSoft }}>Réorganisez les éléments qui composent le document.</p></div><ControlButton icon={Plus} onClick={addSection}>Ajouter une section</ControlButton></div>
       <div className="space-y-4">{definition.sections.map((section: any, si: number) => <div key={section.id} className="rounded-lg border p-3 sm:p-4" style={{ borderColor: C.line, background: "#FBFCFD" }}>
          <div className="flex items-start gap-2"><Input aria-label={`Titre de la section ${si + 1}`} placeholder="Titre de section" value={section.title} onChange={(e: any) => updateSection(si, { ...section, title: e.target.value })} /><MoveActions label={`la section ${si + 1}`} first={si === 0} last={si === definition.sections.length - 1} onUp={() => move(definition.sections, si, -1, sections => setDef({ sections }))} onDown={() => move(definition.sections, si, 1, sections => setDef({ sections }))} onRemove={() => setDef({ sections: definition.sections.filter((_: any, j: number) => j !== si) })} /></div>
@@ -547,7 +578,7 @@ function TemplateEditor({ template, departments, onChange, onSave, saving }: any
         </div>
       </div>)}</div>
     </div>
-    <Field label="Pied de page"><Textarea aria-label="Pied de page du modèle" rows={2} value={definition.footer} onChange={(e: any) => setDef({ footer: e.target.value })} /></Field>
+    <Field label="Pied de page"><Textarea aria-label="Pied de page du modèle" rows={2} value={definition.footer} onChange={(e: any) => setDef({ footer: e.target.value })} /></Field></>}
     <div className="flex justify-end border-t pt-4" style={{ borderColor: C.line }}><PrimaryBtn icon={Save} disabled={saving} onClick={onSave}>{saving ? "Enregistrement…" : "Enregistrer le modèle"}</PrimaryBtn></div>
   </div>;
 }

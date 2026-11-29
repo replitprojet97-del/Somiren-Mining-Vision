@@ -5,6 +5,95 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface NativeWordTemplateImport {
+  assetId: string;
+  /**
+     * @minLength 1
+     * @maxLength 180
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  category: string;
+  /**
+     * @maxItems 100
+     * @items.minimum 1
+     */
+  departmentIds: number[];
+}
+
+export interface NativeWordSourceReplacement {
+  assetId: string;
+  /** @minimum 1 */
+  revision: number;
+}
+
+export interface NativeWordCopyRevision {
+  assetId: string;
+  previousAssetId: string;
+}
+
+export interface NativeWordRevisionResult {
+  ok: boolean;
+}
+
+export type NativeWordTemplateResultTemplateOutputFormat = typeof NativeWordTemplateResultTemplateOutputFormat[keyof typeof NativeWordTemplateResultTemplateOutputFormat];
+
+
+export const NativeWordTemplateResultTemplateOutputFormat = {
+  docx: 'docx',
+} as const;
+
+export type NativeWordTemplateResultTemplateDefinition = { [key: string]: unknown };
+
+export type NativeWordTemplateResultTemplate = {
+  id: number;
+  title: string;
+  category: string;
+  outputFormat: NativeWordTemplateResultTemplateOutputFormat;
+  definition: NativeWordTemplateResultTemplateDefinition;
+  [key: string]: unknown;
+ };
+
+export interface NativeWordTemplateResult {
+  template: NativeWordTemplateResultTemplate;
+}
+
+export type AdminDocumentDraftInputValues = {[key: string]: string};
+
+export interface AdminDocumentDraftInput {
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  title: string;
+  /** @maxLength 120 */
+  reference?: string;
+  /** @maxLength 300 */
+  recipient?: string;
+  /** @maxLength 500 */
+  subject?: string;
+  /** @maxLength 300 */
+  signatory?: string;
+  /** @maxLength 40 */
+  documentDate?: string;
+  /** @minimum 1 */
+  departmentId: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  caseId?: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  taskId?: number | null;
+  values?: AdminDocumentDraftInputValues;
+}
+
 export type WorkspaceTaskStatus = typeof WorkspaceTaskStatus[keyof typeof WorkspaceTaskStatus];
 
 
@@ -1146,6 +1235,32 @@ export interface MeetingInput {
   videoAssetId?: string;
   authorizeVideoParticipants?: boolean;
 }
+
+export type RenderAdminDocumentTemplateParams = {
+/**
+ * Optional native Word output format; structured templates retain their configured format
+ */
+format?: RenderAdminDocumentTemplateFormat;
+/**
+ * Native Word PDF preview may contain unfilled fields; department authorization still applies
+ */
+preview?: RenderAdminDocumentTemplatePreview;
+};
+
+export type RenderAdminDocumentTemplateFormat = typeof RenderAdminDocumentTemplateFormat[keyof typeof RenderAdminDocumentTemplateFormat];
+
+
+export const RenderAdminDocumentTemplateFormat = {
+  docx: 'docx',
+  pdf: 'pdf',
+} as const;
+
+export type RenderAdminDocumentTemplatePreview = typeof RenderAdminDocumentTemplatePreview[keyof typeof RenderAdminDocumentTemplatePreview];
+
+
+export const RenderAdminDocumentTemplatePreview = {
+  NUMBER_1: '1',
+} as const;
 
 export type SetWorkspaceProfilePhoto200 = {
   updated: true;

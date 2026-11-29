@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
 import { z } from "zod";
+import { isDeepStrictEqual } from "node:util";
+import { RenderAdminDocumentTemplateBody } from "@workspace/api-zod";
 import {
   activityLogsTable, casesTable, collaboratorsTable, db, departmentsTable,
   documentTemplateDepartmentsTable, documentTemplatesTable, documentsTable, tasksTable,
@@ -22,6 +24,8 @@ import {
 } from "../lib/documentTemplates";
 import { renderDocument } from "../lib/documentRenderers";
 import { parseOfficeDocumentPreview } from "../lib/documentPreview";
+import { nativeWordRoutes } from "./nativeWordTemplates";
+import { convertWordToPdf, fillNativeWord, WordFileError, WORD_MIME } from "../lib/nativeWord";
 
 const router: IRouter = Router();
 const base = "/admin/document-management";
@@ -213,6 +217,7 @@ router.post(`${base}/templates`, async (req, res): Promise<void> => {
   if (!parsed.success) { res.status(400).json({ error: "Invalid template" }); return; }
   const definition = documentTemplateDefinitionSchema.safeParse(parsed.data.definition);
   if (!definition.success) { res.status(400).json({ error: "Invalid template structure", details: definition.error.issues }); return; }
+  if (definition.data.nativeWord) { res.status(400).json({ error: "Utilisez l’import Word pour créer un modèle DOCX natif." }); return; }
   const links = await validateDepartmentLinks(parsed.data.departmentIds);
   if (!links.ok) { res.status(400).json({ error: "One or more departments are unavailable" }); return; }
   const result = await db.transaction(async tx => {
@@ -242,6 +247,14 @@ router.put(`${base}/templates/:id`, async (req, res): Promise<void> => {
   if (!id.success || !parsed.success) { res.status(400).json({ error: "Invalid template update" }); return; }
   const definition = documentTemplateDefinitionSchema.safeParse(parsed.data.definition);
   if (!definition.success) { res.status(400).json({ error: "Invalid template structure", details: definition.error.issues }); return; }
+  const existing = await templateRecord(id.data);
+  if (!existing) { res.status(404).json({ error: "Template not found" }); return; }
+  if (!isDeepStrictEqual(existing.definition.nativeWord, definition.data.nativeWord)
+    || (definition.data.nativeWord && (parsed.data.outputFormat !== "docx"
+      || definition.data.fields.length !== definition.data.nativeWord.tokens.filter(token => token.startsWith("field:")).length
+      || definition.data.fields.some(field => !definition.data.nativeWord!.tokens.includes(`field:${field.id}`))))) {
+    res.status(409).json({ error: "Les champs doivent correspondre au fichier Word. Utilisez « Remplacer le DOCX source » pour changer sa structure." }); return;
+  }
   const existingLinks = await templateDepartmentIds(id.data);
   const links = await validateDepartmentLinks(parsed.data.departmentIds, existingLinks);
   if (!links.ok) { res.status(400).json({ error: "One or more departments are unavailable" }); return; }
@@ -254,12 +267,14 @@ router.put(`${base}/templates/:id`, async (req, res): Promise<void> => {
       definition: definition.data,
       isActive: parsed.data.isActive,
       updatedAt: new Date(),
-    }).where(eq(documentTemplatesTable.id, id.data)).returning();
+    }).where(and(eq(documentTemplatesTable.id, id.data),
+      sql`${documentTemplatesTable.definition}->'nativeWord' IS NOT DISTINCT FROM ${definition.data.nativeWord ? JSON.stringify(definition.data.nativeWord) : null}::jsonb`,
+    )).returning();
     if (!template) return undefined;
     await replaceTemplateDepartments(tx, template.id, links.ids);
     return template;
   });
-  if (!result) { res.status(404).json({ error: "Template not found" }); return; }
+  if (!result) { res.status(409).json({ error: "Le modèle a changé. Actualisez la liste avant de réessayer." }); return; }
   await addAdminActivity(actor(res) as any, "document_template", result.id, "updated");
   res.json({ template: { ...result, departmentIds: links.ids } });
 });
@@ -273,7 +288,9 @@ router.post(`${base}/templates/:id/render`, async (req, res): Promise<void> => {
   if (!outputFormat.success) { res.status(500).json({ error: "Template output format is invalid" }); return; }
   const definition = documentTemplateDefinitionSchema.safeParse(template.definition);
   if (!definition.success) { res.status(500).json({ error: "Template structure is invalid" }); return; }
-  const draftResult = documentDraftSchema.safeParse(req.body);
+  const contract = RenderAdminDocumentTemplateBody.strict().safeParse(req.body);
+  if (!contract.success) { res.status(400).json({ error: "Invalid document draft" }); return; }
+  const draftResult = documentDraftSchema.safeParse(contract.data);
   if (!draftResult.success) { res.status(400).json({ error: "Invalid document draft" }); return; }
   const draft = draftResult.data;
   const departmentLinks = await templateDepartmentIds(template.id);
@@ -285,16 +302,34 @@ router.post(`${base}/templates/:id/render`, async (req, res): Promise<void> => {
   if ("error" in relationship) { res.status(400).json({ error: relationship.error }); return; }
   let validatedDraft;
   try {
-    validatedDraft = validateDocumentDraft(definition.data, draft);
+    validatedDraft = definition.data.nativeWord && req.query.preview === "1"
+      ? draft : validateDocumentDraft(definition.data, draft);
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "Invalid document fields" });
     return;
   }
-  const output = await renderDocument({ ...template, outputFormat: outputFormat.data, definition: definition.data }, validatedDraft);
+  let output;
+  if (definition.data.nativeWord) {
+    const requestedFormat = z.enum(["docx", "pdf"]).safeParse(req.query.format ?? "docx");
+    if (!requestedFormat.success) { res.status(400).json({ error: "Format Word ou PDF attendu." }); return; }
+    const stored = await readConsumedPrivateDocument(definition.data.nativeWord.assetId, "document-template");
+    if (!stored) { res.status(503).json({ error: "Le modèle Word n’est pas accessible dans le stockage privé." }); return; }
+    try {
+      const copy = fillNativeWord(stored.bytes, validatedDraft);
+      output = { bytes: requestedFormat.data === "pdf" ? await convertWordToPdf(copy) : copy,
+        contentType: requestedFormat.data === "pdf" ? "application/pdf" : WORD_MIME,
+        extension: requestedFormat.data };
+    } catch (error) {
+      res.status(422).json({ error: error instanceof WordFileError ? error.message : "La génération Word a échoué; le modèle source est intact." }); return;
+    }
+  } else {
+    output = await renderDocument({ ...template, outputFormat: outputFormat.data, definition: definition.data }, validatedDraft);
+  }
   const fileName = safeDownloadName(draft.title, output.extension);
   res.setHeader("Content-Type", output.contentType);
   res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`);
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "no-store");
   res.send(output.bytes);
 });
 
@@ -490,5 +525,7 @@ router.get(`${base}/documents/:id/preview`, async (req, res): Promise<void> => {
     res.status(415).json({ error: "The Office document could not be safely parsed" });
   }
 });
+
+router.use(base, nativeWordRoutes({ actor, templateRecord, validateDepartmentLinks, replaceTemplateDepartments }));
 
 export default router;

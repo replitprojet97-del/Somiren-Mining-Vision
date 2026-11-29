@@ -56,6 +56,11 @@ export default defineConfig({
       clean: true,
       prettier: true,
       override: {
+        operations: {
+          // Orval names the path validator and query TS type "*Params".
+          // This route validates its positive id explicitly; keep its generated query/body schemas.
+          renderAdminDocumentTemplate: { zod: { generate: { param: false } } },
+        },
         zod: {
           version: 3,
           coerce: {
