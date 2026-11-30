@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { Folder, Search, ArrowLeft, FileText } from "lucide-react";
+import { Folder, Search, ArrowLeft, FileText, CheckCircle2, Loader2 } from "lucide-react";
 import { C } from "@/lib/theme";
 import { Pill, priorityTone, Tabs, EmptyState } from "./components/UI";
 import { DocOpenButton } from "./components/DocOpen";
-import { useCases, useCase } from "@/hooks/use-workspace";
+import { useCases, useCase, useUpdateTask } from "@/hooks/use-workspace";
 import { format } from "date-fns";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
+import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 
 type W = (french: string, english: string) => string;
 
@@ -77,7 +78,12 @@ export default function Cases() {
 function CaseDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const { w, dateLocale, lang } = useWorkspaceLocale();
   const { data, isLoading, isError, error, refetch } = useCase(id);
+  const { profile } = useWorkspaceAuth();
+  const taskUpdate = useUpdateTask();
   const [readId, setReadId] = useState<number | null>(null);
+  const [completingTaskId, setCompletingTaskId] = useState<number | null>(null);
+  const [taskUpdateError, setTaskUpdateError] = useState("");
+  const canManageTasks = !!profile?.permissions?.includes("MANAGE_ASSIGNED_TASKS");
   const back = <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-sm font-medium hover:underline" style={{ color: C.copper }}><ArrowLeft size={15} /> {w("Mes dossiers", "My cases")}</button>;
   if (isLoading) return <div className="space-y-4">{back}<div className="p-8 flex justify-center">{w("Chargement...", "Loading...")}</div></div>;
   if (isError || !data?.case) return <div className="space-y-4">{back}<p className="text-sm text-red-600" role="alert">{error instanceof Error ? localizeApiMessage(error.message, lang) : w("Dossier indisponible.", "Case unavailable.")} <button className="underline" onClick={() => refetch()}>{w("Réessayer", "Try again")}</button></p></div>;
@@ -87,6 +93,16 @@ function CaseDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const dt = (v: any) => v ? format(new Date(v), "dd MMM yyyy", { locale: dateLocale }) : "—";
   const box = "bg-white rounded-lg p-5";
   const h = "text-sm font-semibold mb-3";
+  const completeTask = (taskId: number) => {
+    setTaskUpdateError("");
+    setCompletingTaskId(taskId);
+    taskUpdate.mutate({ id: taskId, data: { status: "completed" } }, {
+      onError: (caught) => setTaskUpdateError(caught instanceof Error
+        ? localizeApiMessage(caught.message, lang)
+        : w("Impossible de terminer la tâche.", "Unable to complete the task.")),
+      onSettled: () => setCompletingTaskId(null),
+    });
+  };
   return (
     <div className="space-y-5">
       {back}
@@ -116,13 +132,30 @@ function CaseDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <div className={box} style={{ border: `1px solid ${C.line}` }}>
         <h2 className={h} style={{ color: C.ink }}>{w("Tâches", "Tasks")} ({tasks.length})</h2>
         {!tasks.length ? <EmptyState icon={Folder} text={w("Aucune tâche associée.", "No associated tasks.")} /> : tasks.map(t => (
-          <div key={t.id} className="py-3 flex flex-wrap justify-between gap-2" style={{ borderTop: `1px solid ${C.line}` }}>
+          <div key={t.id} className="py-3 flex flex-wrap items-center justify-between gap-3" style={{ borderTop: `1px solid ${C.line}` }}>
             <div className="min-w-0"><p className="text-sm font-medium" style={{ color: C.ink }}>{t.title}</p>
               {t.description && <p className="text-[12.5px]" style={{ color: C.inkSoft }}>{t.description}</p>}
               {t.comment && <p className="text-[12.5px] italic" style={{ color: C.inkSoft }}>{t.comment}</p>}</div>
-            <div className="flex items-center gap-2"><span className="text-xs" style={{ color: C.inkSoft }}>{dt(t.dueAt)}</span><Pill tone={t.status === "completed" ? "basse" : t.status === "blocked" ? "haute" : "info"}>{taskStatus(t.status, w)}</Pill></div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs" style={{ color: C.inkSoft }}>{dt(t.dueAt)}</span>
+              <Pill tone={t.status === "completed" ? "basse" : t.status === "blocked" ? "haute" : "info"}>{taskStatus(t.status, w)}</Pill>
+              {canManageTasks && t.status !== "completed" && (
+                <button
+                  type="button"
+                  onClick={() => completeTask(t.id)}
+                  disabled={taskUpdate.isPending}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-white disabled:opacity-50"
+                  style={{ background: C.green }}
+                  data-testid={`button-complete-case-task-${t.id}`}
+                >
+                  {completingTaskId === t.id ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
+                  {w("Marquer terminée", "Mark complete")}
+                </button>
+              )}
+            </div>
           </div>
         ))}
+        {taskUpdateError && <p className="mt-3 text-sm text-red-600" role="alert">{taskUpdateError}</p>}
       </div>
       <div className={box} style={{ border: `1px solid ${C.line}` }}>
         <h2 className={h} style={{ color: C.ink }}>{w("Documents", "Documents")} ({docs.length})</h2>
