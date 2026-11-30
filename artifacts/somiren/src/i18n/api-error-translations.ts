@@ -55,6 +55,7 @@ const messagePairs: ReadonlyArray<readonly [french: string, english: string]> = 
   ["Identifiant de dossier invalide.", "Invalid case id"],
   ["Dossier introuvable.", "Case not found"],
   ["Mise à jour du dossier invalide.", "Invalid case update"],
+  ["Les tâches encore ouvertes doivent être terminées avant de clôturer le dossier.", "Complete all open tasks before closing this case."],
   ["Tâche invalide.", "Invalid task"],
   ["Mise à jour de la tâche invalide.", "Invalid task update"],
   ["Tâche introuvable.", "Task not found"],

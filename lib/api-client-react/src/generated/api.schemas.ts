@@ -311,6 +311,41 @@ export interface WorkspaceCaseDetails {
   documents: WorkspaceDocument[];
 }
 
+export type WorkspaceCaseUpdateStatus = typeof WorkspaceCaseUpdateStatus[keyof typeof WorkspaceCaseUpdateStatus];
+
+
+export const WorkspaceCaseUpdateStatus = {
+  active: 'active',
+  waiting: 'waiting',
+  completed: 'completed',
+  on_hold: 'on_hold',
+} as const;
+
+export interface WorkspaceCaseUpdate {
+  status?: WorkspaceCaseUpdateStatus;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  progress?: number;
+  /** @maxLength 5000 */
+  notes?: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  comment?: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  clarificationRequest?: string;
+}
+
+export interface WorkspaceCaseUpdateResult {
+  case: WorkspaceCase;
+}
+
 export interface CollaboratorLoginInput {
   /** @maxLength 320 */
   email: string;

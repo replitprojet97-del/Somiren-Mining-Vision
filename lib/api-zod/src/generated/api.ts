@@ -371,6 +371,52 @@ export const GetWorkspaceCaseDetailsResponse = zod.object({
 
 
 
+export const UpdateWorkspaceCaseParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const updateWorkspaceCaseBodyProgressMin = 0;
+export const updateWorkspaceCaseBodyProgressMax = 100;
+
+export const updateWorkspaceCaseBodyNotesMax = 5000;
+
+export const updateWorkspaceCaseBodyCommentMax = 2000;
+
+export const updateWorkspaceCaseBodyClarificationRequestMax = 2000;
+
+
+
+export const UpdateWorkspaceCaseBody = zod.object({
+  "status": zod.enum(['active', 'waiting', 'completed', 'on_hold']).optional(),
+  "progress": zod.number().int().min(updateWorkspaceCaseBodyProgressMin).max(updateWorkspaceCaseBodyProgressMax).optional(),
+  "notes": zod.string().max(updateWorkspaceCaseBodyNotesMax).optional(),
+  "comment": zod.string().min(1).max(updateWorkspaceCaseBodyCommentMax).optional(),
+  "clarificationRequest": zod.string().min(1).max(updateWorkspaceCaseBodyClarificationRequestMax).optional()
+})
+
+export const UpdateWorkspaceCaseResponse = zod.object({
+  "case": zod.object({
+  "id": zod.number().int(),
+  "title": zod.string(),
+  "reference": zod.string(),
+  "summary": zod.string(),
+  "description": zod.string(),
+  "instructions": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "status": zod.string(),
+  "priority": zod.string(),
+  "progress": zod.number().int(),
+  "dueDate": zod.coerce.date().nullish(),
+  "assigneeId": zod.number().int(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+})
+
+
+
+
+
 export const GetOwnWorkspaceDocumentFileParams = zod.object({
   "id": zod.coerce.number().int().min(1)
 })

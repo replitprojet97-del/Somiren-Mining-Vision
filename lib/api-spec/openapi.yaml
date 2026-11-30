@@ -216,6 +216,28 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkspaceCaseDetails" }
+    patch:
+      operationId: updateWorkspaceCase
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkspaceCaseUpdate" }
+      responses:
+        "200":
+          description: Updated assigned case
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceCaseUpdateResult" }
+        "400": { description: Invalid case update }
+        "403": { description: Assigned-case management permission required }
+        "404": { description: Case not assigned to the signed-in collaborator }
+        "409": { description: Open tasks must be completed before closing the case }
   /workspace/documents/{id}/file:
     get:
       operationId: getOwnWorkspaceDocumentFile
@@ -1510,6 +1532,20 @@ components:
         assigneeId: { type: integer }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    WorkspaceCaseUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        status: { type: string, enum: [active, waiting, completed, on_hold] }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        notes: { type: string, maxLength: 5000 }
+        comment: { type: string, minLength: 1, maxLength: 2000 }
+        clarificationRequest: { type: string, minLength: 1, maxLength: 2000 }
+    WorkspaceCaseUpdateResult:
+      type: object
+      required: [case]
+      properties:
+        case: { $ref: "#/components/schemas/WorkspaceCase" }
     WorkspaceDocument:
       type: object
       required: [id, title, category, confidentiality, uploadedById, assignmentId, downloadPath]

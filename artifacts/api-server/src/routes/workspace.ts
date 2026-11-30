@@ -5,7 +5,7 @@ import {
   paymentRequirementsTable, paymentsTable, strategicNotesTable, tasksTable, videoAuthorizationsTable,
   privateUploadsTable,
 } from "@workspace/db";
-import { and, asc, desc, eq, gt, gte, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lte, ne, or, sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { serviceAudioDownloadName } from "../lib/sender-service";
@@ -19,19 +19,13 @@ import {
   GetWorkspaceFinancialSummaryResponse, ListCollaboratorArrearsResponse,
   GetWorkspaceVideoAccessResponse, JoinWorkspaceVideoMeetingBody, JoinWorkspaceVideoMeetingResponse,
   ListWorkspaceSessionsResponse, RequestArrearTransferParams, RequestArrearTransferResponse,
-  RequestSalaryTransferParams, RequestSalaryTransferResponse,
-  UpdateWorkspaceTaskBody,
+  RequestSalaryTransferParams, RequestSalaryTransferResponse, UpdateWorkspaceCaseBody,
+  UpdateWorkspaceCaseResponse, UpdateWorkspaceTaskBody,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 const idSchema = z.coerce.number().int().positive();
-const caseUpdateSchema = z.object({
-  status: z.enum(["active", "waiting", "completed", "on_hold"]).optional(),
-  progress: z.number().int().min(0).max(100).optional(),
-  notes: z.string().max(5000).optional(),
-  comment: z.string().min(1).max(2000).optional(),
-  clarificationRequest: z.string().min(1).max(2000).optional(),
-}).refine((value) => Object.keys(value).length > 0, "At least one update is required");
+const caseUpdateSchema = UpdateWorkspaceCaseBody.refine((value) => Object.keys(value).length > 0, "At least one update is required");
 const taskUpdateSchema = UpdateWorkspaceTaskBody.refine((value) => Object.keys(value).length > 0, "At least one update is required");
 
 type WorkspaceActor = typeof collaboratorsTable.$inferSelect;
@@ -284,12 +278,32 @@ router.patch("/workspace/cases/:id", requirePermission("MANAGE_ASSIGNED_CASES"),
   const parsedId = idSchema.safeParse(req.params.id); const body = caseUpdateSchema.safeParse(req.body);
   if (!parsedId.success || !body.success) { res.status(400).json({ error: "Invalid case update" }); return; }
   const current = actor(res);
+  const [assignedCase] = await db.select({ id: casesTable.id }).from(casesTable).where(and(
+    eq(casesTable.id, parsedId.data),
+    eq(casesTable.assigneeId, current.id),
+  ));
+  if (!assignedCase) { res.status(404).json({ error: "Case not found" }); return; }
+  if (body.data.status === "completed") {
+    const openTasks = await db.select({ id: tasksTable.id }).from(tasksTable).where(and(
+      eq(tasksTable.caseId, parsedId.data),
+      ne(tasksTable.status, "completed"),
+    ));
+    if (openTasks.length > 0) {
+      res.status(409).json({ error: "Complete all open tasks before closing this case." });
+      return;
+    }
+  }
   const details = { ...body.data }; delete details.notes;
-  const [updated] = await db.update(casesTable).set({ status: body.data.status, progress: body.data.progress, notes: body.data.notes, updatedAt: new Date() })
+  const [updated] = await db.update(casesTable).set({
+    status: body.data.status,
+    progress: body.data.status === "completed" ? 100 : body.data.progress,
+    notes: body.data.notes,
+    updatedAt: new Date(),
+  })
     .where(and(eq(casesTable.id, parsedId.data), eq(casesTable.assigneeId, current.id))).returning();
   if (!updated) { res.status(404).json({ error: "Case not found" }); return; }
   await addActivity(current, "case", updated.id, "updated", details);
-  res.json({ case: updated });
+  res.json(UpdateWorkspaceCaseResponse.parse({ case: updated }));
 });
 
 router.get("/workspace/tasks", requirePermission("VIEW_ASSIGNED_TASKS"), async (_req, res): Promise<void> => {

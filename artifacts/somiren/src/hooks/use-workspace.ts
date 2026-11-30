@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useUpdateWorkspaceCase } from "@workspace/api-client-react";
 import { useCallback } from "react";
 import { getApiBase } from "@/lib/api";
 import { readApiError } from "@/lib/api-error";
@@ -72,18 +73,14 @@ export const useCase = (id: string) => {
 };
 
 export const useUpdateCase = () => {
-  const api = useApiClient();
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string | number; data: any }) =>
-      api(`/workspace/cases/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      }),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ["workspace", "cases"] });
-      queryClient.invalidateQueries({ queryKey: ["workspace", "case", String(id)] });
-      queryClient.invalidateQueries({ queryKey: ["workspace", "dashboard"] });
+  return useUpdateWorkspaceCase({
+    mutation: {
+      onSuccess: (_, { id }) => {
+        queryClient.invalidateQueries({ queryKey: ["workspace", "cases"] });
+        queryClient.invalidateQueries({ queryKey: ["workspace", "case", String(id)] });
+        queryClient.invalidateQueries({ queryKey: ["workspace", "dashboard"] });
+      },
     },
   });
 };

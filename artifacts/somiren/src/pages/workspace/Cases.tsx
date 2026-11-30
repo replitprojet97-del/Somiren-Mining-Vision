@@ -3,7 +3,7 @@ import { Folder, Search, ArrowLeft, FileText, CheckCircle2, Loader2 } from "luci
 import { C } from "@/lib/theme";
 import { Pill, priorityTone, Tabs, EmptyState } from "./components/UI";
 import { DocOpenButton } from "./components/DocOpen";
-import { useCases, useCase, useUpdateTask } from "@/hooks/use-workspace";
+import { useCases, useCase, useUpdateCase, useUpdateTask } from "@/hooks/use-workspace";
 import { format } from "date-fns";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
@@ -80,15 +80,20 @@ function CaseDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, isLoading, isError, error, refetch } = useCase(id);
   const { profile } = useWorkspaceAuth();
   const taskUpdate = useUpdateTask();
+  const caseUpdate = useUpdateCase();
   const [readId, setReadId] = useState<number | null>(null);
   const [completingTaskId, setCompletingTaskId] = useState<number | null>(null);
   const [taskUpdateError, setTaskUpdateError] = useState("");
+  const [confirmingCaseClosure, setConfirmingCaseClosure] = useState(false);
+  const [caseUpdateError, setCaseUpdateError] = useState("");
   const canManageTasks = !!profile?.permissions?.includes("MANAGE_ASSIGNED_TASKS");
+  const canManageCases = !!profile?.permissions?.includes("MANAGE_ASSIGNED_CASES");
   const back = <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-sm font-medium hover:underline" style={{ color: C.copper }}><ArrowLeft size={15} /> {w("Mes dossiers", "My cases")}</button>;
   if (isLoading) return <div className="space-y-4">{back}<div className="p-8 flex justify-center">{w("Chargement...", "Loading...")}</div></div>;
   if (isError || !data?.case) return <div className="space-y-4">{back}<p className="text-sm text-red-600" role="alert">{error instanceof Error ? localizeApiMessage(error.message, lang) : w("Dossier indisponible.", "Case unavailable.")} <button className="underline" onClick={() => refetch()}>{w("Réessayer", "Try again")}</button></p></div>;
   const c = data.case;
   const tasks: any[] = data.tasks || [];
+  const openTasks = tasks.filter(task => task.status !== "completed");
   const docs: any[] = data.documents || [];
   const dt = (v: any) => v ? format(new Date(v), "dd MMM yyyy", { locale: dateLocale }) : "—";
   const box = "bg-white rounded-lg p-5";
@@ -101,6 +106,15 @@ function CaseDetail({ id, onBack }: { id: string; onBack: () => void }) {
         ? localizeApiMessage(caught.message, lang)
         : w("Impossible de terminer la tâche.", "Unable to complete the task.")),
       onSettled: () => setCompletingTaskId(null),
+    });
+  };
+  const closeCase = () => {
+    setCaseUpdateError("");
+    caseUpdate.mutate({ id: Number(id), data: { status: "completed", progress: 100 } }, {
+      onSuccess: () => setConfirmingCaseClosure(false),
+      onError: (caught) => setCaseUpdateError(caught instanceof Error
+        ? localizeApiMessage(caught.message, lang)
+        : w("Impossible de clôturer le dossier.", "Unable to close the case.")),
     });
   };
   return (
@@ -123,6 +137,75 @@ function CaseDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <div><dt style={{ color: C.inkSoft }}>{w("Mis à jour", "Updated")}</dt><dd style={{ color: C.ink }}>{dt(c.updatedAt)}</dd></div>
         </dl>
       </div>
+      {canManageCases && c.status !== "completed" && (
+        <section className={box} style={{ border: `1px solid ${C.line}` }} aria-labelledby={`case-closure-title-${id}`}>
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id={`case-closure-title-${id}`} className={h} style={{ color: C.ink }}>{w("Clôture du dossier", "Case closure")}</h2>
+              <p className="text-sm" style={{ color: C.inkSoft }}>
+                {w("La clôture du dossier est distincte de celle de ses tâches.", "Closing the case is separate from completing its tasks.")}
+              </p>
+            </div>
+            {confirmingCaseClosure ? (
+              <div className="flex flex-col sm:items-end gap-2">
+                <p className="text-sm font-medium" style={{ color: C.ink }}>{w("Confirmer la clôture du dossier ?", "Confirm closing this case?")}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingCaseClosure(false)}
+                    disabled={caseUpdate.isPending}
+                    className="inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-semibold disabled:opacity-50"
+                    style={{ borderColor: C.line, color: C.ink }}
+                    data-testid={`button-cancel-case-closure-${id}`}
+                  >
+                    {w("Annuler", "Cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeCase}
+                    disabled={openTasks.length > 0 || caseUpdate.isPending}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    style={{ background: C.green }}
+                    data-testid={`button-confirm-case-closure-${id}`}
+                  >
+                    {caseUpdate.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
+                    {w("Confirmer la clôture", "Confirm closure")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingCaseClosure(true)}
+                disabled={openTasks.length > 0 || caseUpdate.isPending}
+                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: C.green }}
+                data-testid={`button-close-case-${id}`}
+              >
+                {caseUpdate.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
+                {w("Clôturer le dossier", "Close case")}
+              </button>
+            )}
+          </div>
+          {openTasks.length > 0 ? (
+            <div className="mt-4 rounded-md px-3 py-3" style={{ background: C.bg }} role="status" aria-live="polite" data-testid={`status-open-case-tasks-${id}`}>
+              <p className="text-sm font-medium" style={{ color: C.ink }}>{w("Terminez ces tâches avant de clôturer le dossier :", "Complete these tasks before closing the case:")}</p>
+              <ul className="mt-2 space-y-1 text-sm" style={{ color: C.inkSoft }}>
+                {openTasks.map(task => (
+                  <li key={task.id} data-testid={`open-case-task-${task.id}`}>
+                    {task.title} — {taskStatus(task.status, w)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm" style={{ color: C.inkSoft }} role="status" data-testid={`status-case-ready-to-close-${id}`}>
+              {w("Aucune tâche ouverte. Vous pouvez clôturer le dossier si son traitement est terminé.", "No tasks remain open. You can close the case if its work is complete.")}
+            </p>
+          )}
+          {caseUpdateError && <p className="mt-3 text-sm text-red-600" role="alert" data-testid={`error-case-closure-${id}`}>{caseUpdateError}</p>}
+        </section>
+      )}
       {[[w("Résumé", "Summary"), c.summary], [w("Description", "Description"), c.description], [w("Instructions", "Instructions"), c.instructions], [w("Notes", "Notes"), c.notes]].filter(x => x[1]).map(([t, v]) => (
         <div key={t} className={box} style={{ border: `1px solid ${C.line}` }}>
           <h2 className={h} style={{ color: C.ink }}>{t}</h2>

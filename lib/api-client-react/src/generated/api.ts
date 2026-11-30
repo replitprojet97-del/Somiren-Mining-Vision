@@ -90,6 +90,8 @@ import type {
   UnreadMessageCount,
   VideoAuthorizationRevocation,
   WorkspaceCaseDetails,
+  WorkspaceCaseUpdate,
+  WorkspaceCaseUpdateResult,
   WorkspaceConversationInput,
   WorkspaceProfilePhoto,
   WorkspaceSessionList,
@@ -1083,6 +1085,81 @@ export function useGetWorkspaceCaseDetails<TData = Awaited<ReturnType<typeof get
 
 
 
+
+export const getUpdateWorkspaceCaseUrl = (id: number,) => {
+
+
+
+
+  return `/api/workspace/cases/${id}`
+}
+
+export const updateWorkspaceCase = async (id: number,
+    workspaceCaseUpdate: WorkspaceCaseUpdate, options?: Parameters<typeof customFetch>[1]): Promise<WorkspaceCaseUpdateResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<WorkspaceCaseUpdateResult>(getUpdateWorkspaceCaseUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workspaceCaseUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateWorkspaceCaseMutationKey = () => ['updateWorkspaceCase'] as const;
+
+export const getUpdateWorkspaceCaseMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceCase>>, TError,UpdateWorkspaceCaseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceCase>>, TError,UpdateWorkspaceCaseMutationVariables, TContext> => {
+
+const mutationKey = getUpdateWorkspaceCaseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateWorkspaceCase>>, UpdateWorkspaceCaseMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateWorkspaceCase(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateWorkspaceCaseMutationResult = NonNullable<Awaited<ReturnType<typeof updateWorkspaceCase>>>
+    export type UpdateWorkspaceCaseMutationBody = BodyType<WorkspaceCaseUpdate>
+    export type UpdateWorkspaceCaseMutationError = ErrorType<void>
+    export type UpdateWorkspaceCaseMutationVariables = {id: number;data: BodyType<WorkspaceCaseUpdate>}
+
+    export const useUpdateWorkspaceCase = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkspaceCase>>, TError,UpdateWorkspaceCaseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateWorkspaceCase>>,
+        TError,
+        UpdateWorkspaceCaseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateWorkspaceCaseMutationOptions(options));
+    }
 
 export const getGetOwnWorkspaceDocumentFileUrl = (id: number,) => {
 
