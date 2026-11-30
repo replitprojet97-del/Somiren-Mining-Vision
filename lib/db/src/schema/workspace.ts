@@ -223,7 +223,12 @@ export const meetingParticipantsTable = pgTable("workspace_meeting_participants"
   collaboratorId: integer("collaborator_id").notNull().references(() => collaboratorsTable.id, { onDelete: "cascade" }), ...timestamps,
 });
 export const conversationsTable = pgTable("workspace_conversations", {
-  id: serial("id").primaryKey(), subject: text("subject").notNull(), collaboratorId: integer("collaborator_id").notNull().references(() => collaboratorsTable.id, { onDelete: "cascade" }), ...timestamps,
+  id: serial("id").primaryKey(),
+  subject: text("subject").notNull(),
+  collaboratorId: integer("collaborator_id").notNull().references(() => collaboratorsTable.id, { onDelete: "cascade" }),
+  recipientDepartmentId: integer("recipient_department_id").references(() => departmentsTable.id, { onDelete: "set null" }),
+  recipientName: text("recipient_name"),
+  ...timestamps,
 });
 export const messagesTable = pgTable("workspace_messages", {
   id: serial("id").primaryKey(), conversationId: integer("conversation_id").notNull().references(() => conversationsTable.id, { onDelete: "cascade" }),

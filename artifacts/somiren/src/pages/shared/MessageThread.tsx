@@ -15,7 +15,7 @@ export default function MessageThread({ messages, isMine, onSend, mode, loading,
   services?: { id: number; name: string }[];
   prefix: "admin" | "workspace"; conversationId: string;
   messages: PrivateMessage[]; isMine: (m: PrivateMessage) => boolean;
-  onSend: (payload: any) => Promise<any>; mode: "upload" | "record"; loading?: boolean; error?: string | null;
+  onSend: (payload: any) => Promise<any>; mode: "upload" | "record" | "both"; loading?: boolean; error?: string | null;
 }) {
   const { w, lang, formatDateTime } = useWorkspaceLocale();
   const [body, setBody] = useState("");
@@ -107,7 +107,7 @@ export default function MessageThread({ messages, isMine, onSend, mode, loading,
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={() => { if (audioOpen) { setDraft(null); setComposerKey(k => k + 1); } setAudioOpen(!audioOpen); }}
             className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-md hover:bg-gray-100" style={{ color: COPPER }} data-testid="button-toggle-audio">
-             {audioOpen ? <><X size={15} /> {w("Retirer l’audio", "Remove audio")}</> : <><Mic size={15} /> {mode === "record" ? w("Enregistrer un message vocal", "Record a voice message") : w("Joindre un fichier audio", "Attach an audio file")}</>}
+             {audioOpen ? <><X size={15} /> {w("Retirer l’audio", "Remove audio")}</> : <><Mic size={15} /> {mode === "record" ? w("Enregistrer un message vocal", "Record a voice message") : mode === "both" ? w("Enregistrer ou joindre un audio", "Record or attach audio") : w("Joindre un fichier audio", "Attach an audio file")}</>}
           </button>
           <button type="button" onClick={send} disabled={!canSend} className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white rounded-md disabled:opacity-50" style={{ background: COPPER }} data-testid="button-send-message">
             <Send size={15} /> {sending ? w("Envoi…", "Sending…") : w("Envoyer", "Send")}

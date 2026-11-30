@@ -6,6 +6,9 @@ import type { Lang } from "@/i18n/translations";
  * so an already-held Error can be rendered again after the locale changes.
  */
 const messagePairs: ReadonlyArray<readonly [french: string, english: string]> = [
+  ["La messagerie par département est réservée à l’assistante exécutive.", "Department messaging is only available to the executive assistant"],
+  ["Le département sélectionné n’est pas disponible.", "The selected department is unavailable"],
+  ["Le fichier audio doit être un téléversement terminé appartenant à ce collaborateur.", "Audio must be a completed audio upload owned by this collaborator"],
   ["Cette situation est déjà réglée ou clôturée.", "This financial record has already been settled or closed."],
   ["Les consignes n’ont pas encore été communiquées.", "The instructions have not been provided yet."],
   ["Une erreur est survenue.", "An error occurred."],

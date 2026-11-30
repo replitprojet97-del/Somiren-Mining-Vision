@@ -1,6 +1,6 @@
 import {
   activityLogsTable, arrearsTable, casesTable, collaboratorSessionsTable, collaboratorsTable, contactsTable,
-  conversationsTable, db, documentAssignmentsTable, documentsTable, executiveRequestsTable, financialRecordsTable,
+  conversationsTable, db, departmentsTable, documentAssignmentsTable, documentsTable, executiveRequestsTable, financialRecordsTable,
   meetingParticipantsTable, meetingsTable, messagesTable, notificationsTable, paymentRequirementDocumentsTable,
   paymentRequirementsTable, paymentsTable, strategicNotesTable, tasksTable, videoAuthorizationsTable,
   privateUploadsTable,
@@ -92,6 +92,12 @@ const threadMessageSchema = z.object({
   }
   if (!value.body && !value.audioAssetId) ctx.addIssue({ code: "custom", message: "Message body or audio is required" });
 });
+const conversationCreateSchema = z.object({
+  subject: textSchema.max(300),
+  recipientDepartmentId: z.number().int().positive().nullable().optional(),
+  initialMessage: z.string().trim().min(1).max(10000).optional(),
+  audioAssetId: z.string().uuid().optional(),
+}).strict();
 
 async function notifyActiveAdmins(title: string, body: string): Promise<void> {
   const admins = await db.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
@@ -474,25 +480,73 @@ router.get("/workspace/meetings/:id/video", requirePermission("CAN_USE_VIDEO_CON
   if (!url) { req.log.warn("Private meeting video signing failed"); res.status(502).json({ error: "Could not create a file download URL" }); return; }
   res.json({ url, fileName: asset.fileName, contentType: asset.contentType, expiresIn });
 });
+router.get("/workspace/message-recipients", requirePermission("USE_INTERNAL_MESSAGING"), async (_req, res): Promise<void> => {
+  const current = actor(res);
+  if (current.role !== "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR") {
+    res.status(403).json({ error: "Department messaging is only available to the executive assistant" });
+    return;
+  }
+  const departments = await db.select({ id: departmentsTable.id, name: departmentsTable.name })
+    .from(departmentsTable)
+    .where(eq(departmentsTable.isActive, true))
+    .orderBy(asc(departmentsTable.name));
+  res.json({ departments });
+});
 router.get("/workspace/conversations", requirePermission("USE_INTERNAL_MESSAGING"), async (_req, res): Promise<void> => {
   const current = actor(res);
   res.json({ conversations: await db.select().from(conversationsTable).where(eq(conversationsTable.collaboratorId, current.id)).orderBy(desc(conversationsTable.updatedAt)) });
 });
 router.post("/workspace/conversations", requirePermission("USE_INTERNAL_MESSAGING"), async (req, res): Promise<void> => {
-  const body = z.object({ subject: textSchema.max(300), initialMessage: z.string().trim().min(1).max(10000).optional() }).safeParse(req.body);
+  const body = conversationCreateSchema.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Invalid conversation" }); return; }
   const current = actor(res);
-  const conversation = await db.transaction(async tx => {
-    const [created] = await tx.insert(conversationsTable).values({ subject: body.data.subject, collaboratorId: current.id }).returning();
-    if (body.data.initialMessage) await tx.insert(messagesTable).values({ conversationId: created.id, senderId: current.id, body: body.data.initialMessage });
+  const canChooseDepartment = current.role === "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR";
+  if (body.data.recipientDepartmentId != null && !canChooseDepartment) {
+    res.status(403).json({ error: "Department messaging is only available to the executive assistant" });
+    return;
+  }
+  const result = await db.transaction(async tx => {
+    let recipientName = "Direction générale";
+    let recipientDepartmentId: number | null = null;
+    if (body.data.recipientDepartmentId != null) {
+      const [department] = await tx.select({ id: departmentsTable.id, name: departmentsTable.name })
+        .from(departmentsTable)
+        .where(and(eq(departmentsTable.id, body.data.recipientDepartmentId), eq(departmentsTable.isActive, true)))
+        .limit(1);
+      if (!department) return { departmentError: true as const };
+      recipientDepartmentId = department.id;
+      recipientName = department.name;
+    }
+    let audio: Awaited<ReturnType<typeof consumeUpload>> = undefined;
+    if (body.data.audioAssetId) {
+      audio = await consumeUpload(tx, body.data.audioAssetId, current.id, "audio", "message-audio");
+      if (!audio) return { uploadError: true as const };
+    }
+    const [created] = await tx.insert(conversationsTable).values({
+      subject: body.data.subject,
+      collaboratorId: current.id,
+      recipientDepartmentId,
+      recipientName,
+    }).returning();
+    if (body.data.initialMessage || audio) {
+      await tx.insert(messagesTable).values({
+        conversationId: created.id,
+        senderId: current.id,
+        body: body.data.initialMessage ?? "",
+        audioAssetId: audio?.id ?? null,
+      });
+    }
     const admins = await tx.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
       .where(and(eq(collaboratorsTable.role, "ADMIN"), eq(collaboratorsTable.isActive, true)));
     if (admins.length) await tx.insert(notificationsTable).values(admins.map(admin => ({
-      collaboratorId: admin.id, title: "New message", body: `${current.fullName} started a conversation: ${created.subject}`,
+      collaboratorId: admin.id, title: "New message",
+      body: `${current.fullName} sent a message to ${recipientName}: ${created.subject}`,
     })));
-    return created;
+    return { conversation: created };
   });
-  res.status(201).json({ conversation });
+  if ("departmentError" in result) { res.status(400).json({ error: "The selected department is unavailable" }); return; }
+  if ("uploadError" in result) { res.status(400).json({ error: "Audio must be a completed audio upload owned by this collaborator" }); return; }
+  res.status(201).json(result);
 });
 router.get("/workspace/conversations/:id/messages", requirePermission("USE_INTERNAL_MESSAGING"), async (req, res): Promise<void> => {
   const id = idSchema.safeParse(req.params.id);
@@ -529,7 +583,8 @@ router.post("/workspace/conversations/:id/messages", requirePermission("USE_INTE
     const admins = await tx.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
       .where(and(eq(collaboratorsTable.role, "ADMIN"), eq(collaboratorsTable.isActive, true)));
     if (admins.length) await tx.insert(notificationsTable).values(admins.map(admin => ({
-      collaboratorId: admin.id, title: "New message", body: `${current.fullName} replied to: ${conversation.subject}`,
+      collaboratorId: admin.id, title: "New message",
+      body: `${current.fullName} replied to ${conversation.recipientName || "Direction générale"}: ${conversation.subject}`,
     })));
     return { message: { ...message, audioFileName: audio?.fileName ?? null, audioContentType: audio?.contentType ?? null } };
   });

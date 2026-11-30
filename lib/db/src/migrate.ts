@@ -297,8 +297,12 @@ async function migrate() {
       );
       CREATE TABLE IF NOT EXISTS workspace_conversations (
         id SERIAL PRIMARY KEY, subject TEXT NOT NULL, collaborator_id INTEGER NOT NULL REFERENCES collaborators(id) ON DELETE CASCADE,
+        recipient_department_id INTEGER REFERENCES workspace_departments(id) ON DELETE SET NULL,
+        recipient_name TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+      ALTER TABLE workspace_conversations ADD COLUMN IF NOT EXISTS recipient_department_id INTEGER REFERENCES workspace_departments(id) ON DELETE SET NULL;
+      ALTER TABLE workspace_conversations ADD COLUMN IF NOT EXISTS recipient_name TEXT;
       CREATE TABLE IF NOT EXISTS workspace_messages (
         id SERIAL PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES workspace_conversations(id) ON DELETE CASCADE,
         sender_id INTEGER NOT NULL REFERENCES collaborators(id) ON DELETE RESTRICT, body TEXT NOT NULL,

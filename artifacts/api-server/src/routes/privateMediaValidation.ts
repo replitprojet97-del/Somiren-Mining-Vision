@@ -20,6 +20,11 @@ export function isReferencePortraitEligible(
 export function isConfidentialAdminRole(role: string): boolean {
   return role === "ADMIN";
 }
+
+export function canUploadPrivateMessageAudio(actor: { role: string; permissions: string[] }): boolean {
+  return actor.role === "ADMIN" || actor.permissions.includes("USE_INTERNAL_MESSAGING");
+}
+
 export type AudioMessageMetadata = {
   audioAssetId?: string;
   transcript?: string;

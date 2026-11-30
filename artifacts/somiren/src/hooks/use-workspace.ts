@@ -232,6 +232,15 @@ export const useConversations = (enabled = true) => {
   });
 };
 
+export const useWorkspaceMessageRecipients = (enabled = true) => {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: ["workspace", "message-recipients"],
+    queryFn: async () => (await api("/workspace/message-recipients")).departments as { id: number; name: string }[],
+    enabled,
+  });
+};
+
 export const useCreateConversation = () => {
   const api = useApiClient();
   const queryClient = useQueryClient();

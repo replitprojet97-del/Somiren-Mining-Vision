@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
 import {
+  canUploadPrivateMessageAudio,
   isConfidentialAdminRole,
   isAllowedPrivateUpload,
   isConsumableUpload,
@@ -14,6 +15,12 @@ import {
   validateProfilePhotoImage,
   videoSigningExpirySeconds,
 } from "./privateMediaValidation";
+
+test("private message audio upload requires messaging access or an admin role", () => {
+  assert.equal(canUploadPrivateMessageAudio({ role: "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR", permissions: ["USE_INTERNAL_MESSAGING"] }), true);
+  assert.equal(canUploadPrivateMessageAudio({ role: "COLLABORATOR", permissions: ["workspace:write"] }), false);
+  assert.equal(canUploadPrivateMessageAudio({ role: "ADMIN", permissions: [] }), true);
+});
 
 test("private upload limits and MIME kinds are enforced", () => {
   assert.equal(isAllowedPrivateUpload("document", 20 * 1024 * 1024, "application/pdf"), true);

@@ -9,6 +9,7 @@ import { isPrivateBucketResponse, PRIVATE_BUCKET_ID } from "./privateStoragePoli
 import { resolvePrivateStorageConfig } from "./privateStorageConfig";
 import {
   isAllowedPrivateUpload,
+  canUploadPrivateMessageAudio,
   isConsumableUpload,
   MAX_PROFILE_PHOTO_SIZE_BYTES,
   matchesUploadedMetadata,
@@ -61,7 +62,9 @@ function requestActor(req: Request, res: Response, next: () => void): void {
     const selfServicePhotoRequest = (
       req.body && typeof req.body === "object" && req.body.kind === "profile-photo"
     ) || /^\/storage\/uploads\/[^/]+\/complete$/.test(req.path);
-    if (!selfServicePhotoRequest && !canUploadWorkspaceFile(current)) {
+    const messageAudioRequest = req.body && typeof req.body === "object"
+      && req.body.kind === "audio" && canUploadPrivateMessageAudio(current);
+    if (!selfServicePhotoRequest && !messageAudioRequest && !canUploadWorkspaceFile(current)) {
       res.status(403).json({ error: "Upload permission required" });
       return;
     }
@@ -262,7 +265,7 @@ router.post("/storage/uploads/request-url", requestActor, async (req, res): Prom
   }
   const { fileName, contentType, size, kind } = parsed.data;
   const actor = res.locals.privateMediaActor as { id: number; role: string; permissions: string[] };
-  if (kind !== "profile-photo" && !canUploadWorkspaceFile(actor)) {
+  if (kind !== "profile-photo" && !(kind === "audio" && canUploadPrivateMessageAudio(actor)) && !canUploadWorkspaceFile(actor)) {
     res.status(403).json({ error: "Upload permission required" });
     return;
   }
@@ -333,7 +336,7 @@ router.post("/storage/uploads/:assetId/complete", requestActor, async (req, res)
     return;
   }
   const current = res.locals.privateMediaActor as { id: number; role: string; permissions: string[] };
-  if (asset.kind !== "profile-photo" && !canUploadWorkspaceFile(current)) {
+  if (asset.kind !== "profile-photo" && !(asset.kind === "audio" && canUploadPrivateMessageAudio(current)) && !canUploadWorkspaceFile(current)) {
     res.status(403).json({ error: "Upload permission required" });
     return;
   }

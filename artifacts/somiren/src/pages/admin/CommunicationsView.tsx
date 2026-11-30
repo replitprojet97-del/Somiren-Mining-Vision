@@ -67,7 +67,9 @@ export default function CommunicationsView() {
                 <button key={x.conversation.id} onClick={() => setSel(x.conversation.id)} data-testid={`conversation-${x.conversation.id}`}
                   className="w-full text-left p-3.5 border-b hover:bg-gray-50" style={{ borderColor: C.line, background: sel === x.conversation.id ? C.blueBg : undefined }}>
                   <p className="text-sm font-semibold truncate" style={{ color: C.ink }}>{x.conversation.subject}</p>
-                  <p className="text-xs truncate" style={{ color: C.inkSoft }}>{x.collaborator?.fullName}</p>
+                  <p className="text-xs truncate" style={{ color: C.inkSoft }}>
+                    {x.collaborator?.fullName}{x.conversation.recipientName ? ` · À : ${x.conversation.recipientName}` : ""}
+                  </p>
                 </button>
               ))}
           </div>
@@ -77,6 +79,7 @@ export default function CommunicationsView() {
                 <div className="px-4 py-3 border-b" style={{ borderColor: C.line }}>
                   <p className="text-sm font-semibold" style={{ color: C.ink }}>{current?.conversation.subject}</p>
                   <p className="text-xs" style={{ color: C.inkSoft }}>{current?.collaborator?.fullName} · {current?.collaborator?.email}</p>
+                  {current?.conversation.recipientName && <p className="text-xs mt-1 font-medium" style={{ color: C.accent }}>Destinataire choisi : {current.conversation.recipientName}</p>}
                 </div>
                 <MessageThread key={`admin:${sel}`} prefix="admin" conversationId={sel} mode="upload" services={activeServices} messages={msgs.data || []} loading={msgs.isLoading} error={msgs.isError ? "Messages indisponibles." : null}
                   isMine={m => m.senderId !== current?.collaborator?.id} onSend={p => send.mutateAsync(p)} />

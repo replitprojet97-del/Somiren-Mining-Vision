@@ -12,7 +12,7 @@ import { useWorkspaceLocale } from "@/lib/workspace-locale";
 
 type AudioComposerProps = {
   onChange: (value: AudioDraft | null) => void;
-  mode: "upload" | "record";
+  mode: "upload" | "record" | "both";
   disabled?: boolean;
   transcriptionEnabled?: boolean;
 };
@@ -261,7 +261,7 @@ export function AudioComposer({ onChange, mode, disabled = false, transcriptionE
          <h3 className="text-sm font-semibold" style={{ color: C.ink }}>{w("Message audio", "Audio message")}</h3>
       </div>
 
-      {mode === "upload" ? (
+      {(mode === "upload" || mode === "both") && (
         <div className="space-y-2">
           <label htmlFor="somiren-audio-file" className="block text-sm font-medium" style={{ color: C.ink }}>
              {w("Fichier audio (20 Mo maximum)", "Audio file (20 MB maximum)")}
@@ -277,7 +277,9 @@ export function AudioComposer({ onChange, mode, disabled = false, transcriptionE
             style={{ color: C.inkSoft }}
           />
         </div>
-      ) : (
+      )}
+
+      {(mode === "record" || mode === "both") && (
         <div className="flex flex-wrap items-center gap-3">
           {!isRecording ? (
             <button
@@ -411,7 +413,7 @@ export function AudioComposer({ onChange, mode, disabled = false, transcriptionE
       )}
 
       {error && <p role="alert" className="text-sm leading-relaxed" style={{ color: C.red }}>{localizeAudioMessage(error, lang)}</p>}
-      {!draft && mode === "record" && (
+      {!draft && mode !== "upload" && (
         <p className="text-xs" style={{ color: C.inkSoft }}>
           {w("Durée maximale : 120 secondes.", "Maximum duration: 120 seconds.")}
         </p>
