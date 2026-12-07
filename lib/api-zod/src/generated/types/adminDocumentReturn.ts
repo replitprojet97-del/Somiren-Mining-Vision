@@ -11,5 +11,6 @@ import type { DocumentReturn } from './documentReturn';
 export type AdminDocumentReturn = DocumentReturn & {
   documentTitle: string;
   collaboratorName: string;
+  collaboratorEmail: string;
   originalDocument: AdminDocumentReturnOriginalDocument;
 };

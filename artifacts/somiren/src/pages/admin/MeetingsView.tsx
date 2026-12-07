@@ -3,7 +3,7 @@ import { Plus, Save, X, Video } from "lucide-react";
 import { uploadPrivateFile } from "@/lib/private-media";
 import { MAX_VIDEO_BYTES } from "@/types/media";
 import { openSigned, errMsg } from "../shared/signed";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, Feedback, Field, Input, Select, Textarea, SkeletonRows, EmptyState } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, Feedback, Field, Input, Select, Textarea, SkeletonRows, EmptyState, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 
 export default function MeetingsView() {
@@ -87,7 +87,7 @@ export default function MeetingsView() {
                 <div className="flex flex-wrap gap-2 mt-1">
                   {users.map(u => (
                     <label key={u.id} className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-md cursor-pointer transition-colors" style={{ border: `1px solid ${C.line}`, color: C.inkSoft, background: form.participantIds.includes(u.id) ? C.blueBg : "white" }}>
-                      <input type="checkbox" checked={form.participantIds.includes(u.id)} onChange={() => toggleParticipant(u.id)} /> {u.fullName}
+                      <input type="checkbox" checked={form.participantIds.includes(u.id)} onChange={() => toggleParticipant(u.id)} /> <span className="min-w-0">{collaboratorOptionLabel(u)}</span>
                     </label>
                   ))}
                 </div>
@@ -102,7 +102,11 @@ export default function MeetingsView() {
 
         {loading ? <SkeletonRows /> : meetings.length === 0 ? <EmptyState title="Aucune réunion planifiée" hint="Les visioconférences planifiées et leurs participants apparaîtront ici." /> : (
           <div className="space-y-3">
-            {meetings.map((m: any) => (
+            {meetings.map((m: any) => {
+              const participants = (m.participants || []).map((participant: any) => ({
+                person: users.find(user => user.id === participant.id) || participant,
+              }));
+              return (
               <div key={m.id} className="p-4 rounded-md bg-white" style={{ border: `1px solid ${C.line}` }}>
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium" style={{ color: C.ink }}>{m.title}</p>
@@ -114,10 +118,12 @@ export default function MeetingsView() {
                   </button>
                 )}
                 <p className="text-[12.5px] mt-1" style={{ color: C.inkSoft }}>
-                  Participants : {(m.participants || []).map((p:any)=>p.fullName || p).join(", ") || "Aucun"}
+                  Participants : {participants.length ? participants.map(({ person }: { person: any }) => (
+                    <span key={person.id || person.email || person.fullName} className="mr-2 inline-flex"><CollaboratorIdentity person={person} /></span>
+                  )) : "Aucun"}
                 </p>
               </div>
-            ))}
+            );})}
           </div>
         )}
       </SectionCard>

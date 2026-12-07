@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { C, SectionCard, Field, Select, SkeletonRows, EmptyState } from "./shared";
+import { C, SectionCard, Field, Select, SkeletonRows, EmptyState, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import SalaryEditor from "./SalaryEditor";
 import ArrearsEditor from "./ArrearsEditor";
@@ -28,7 +28,7 @@ export default function PayrollView() {
           : <Field label="Collaborateur">
               <Select value={sel} onChange={(e: any) => setSel(e.target.value)} data-testid="select-payroll-user">
                 <option value="">Sélectionner...</option>
-                {users.map(u => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                {users.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
               </Select>
             </Field>}
       </SectionCard>

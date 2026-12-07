@@ -990,6 +990,7 @@ export const ListDocumentReturnsResponse = zod.object({
 }).and(zod.object({
   "documentTitle": zod.string(),
   "collaboratorName": zod.string(),
+  "collaboratorEmail": zod.email(),
   "originalDocument": zod.object({
   "id": zod.int().optional(),
   "title": zod.string().optional(),

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, MessageSquare, ArrowLeft, Building2 } from "lucide-react";
 import { useMessageDrafts } from "@/contexts/MessageDraftsContext";
 import { useMessagePanelHeight } from "@/hooks/use-message-panel-height";
-import { C, SectionCard, PrimaryBtn, Field, Input, Select, Textarea, Feedback, SkeletonRows, EmptyState, GhostBtn } from "./shared";
+import { C, SectionCard, PrimaryBtn, Field, Input, Select, Textarea, Feedback, SkeletonRows, EmptyState, GhostBtn, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import ServicesPanel from "./ServicesPanel";
 import MessageThread from "../shared/MessageThread";
@@ -55,7 +55,7 @@ export default function CommunicationsView() {
               <Field label="Collaborateur *">
                 <Select value={f.collaboratorId} onChange={(e: any) => setF(s => ({ ...s, collaboratorId: e.target.value }))}>
                   <option value="">Sélectionner...</option>
-                  {users.map(u => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                  {users.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
                 </Select>
               </Field>
               <Field label="Sujet *"><Input maxLength={300} value={f.subject} onChange={(e: any) => setF(s => ({ ...s, subject: e.target.value }))} /></Field>
@@ -87,10 +87,11 @@ export default function CommunicationsView() {
                 <button type="button" aria-current={active ? "true" : undefined} onClick={() => { setSel(x.conversation.id); setMobileView("thread"); }} data-testid={`conversation-${x.conversation.id}`}
                   className="block w-full border-b border-l-[3px] p-3.5 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px]" style={{ borderBottomColor: C.line, borderLeftColor: active ? C.accent : "transparent", background: active ? C.blueBg : undefined }}>
                   <p className="truncate text-sm font-semibold" style={{ color: C.ink }}>{x.conversation.subject}</p>
-                  <p className="flex items-center gap-1.5 truncate text-xs" style={{ color: C.inkSoft }}>
-                    <span className="truncate">{x.collaborator?.fullName}{x.conversation.recipientName ? ` · À : ${x.conversation.recipientName}` : ""}</span>
+                   <p className="flex items-center gap-1.5 truncate text-xs" style={{ color: C.inkSoft }}>
+                     <span className="truncate">{x.collaborator?.fullName}{x.conversation.recipientName ? ` · À : ${x.conversation.recipientName}` : ""}</span>
                     {hasDraft && !active && <span className="ml-auto shrink-0 text-[10px] font-semibold uppercase tracking-wide" style={{ color: C.accent }}>Brouillon</span>}
                   </p>
+                   {x.collaborator?.email && <p className="truncate text-[11px]" style={{ color: C.inkFaint }}>{x.collaborator.email}</p>}
                 </button>
                 </li>
               ); })}</ul>}
@@ -99,13 +100,13 @@ export default function CommunicationsView() {
           <section aria-label="Conversation sélectionnée" className={`${mobileView === "list" ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col md:flex`}>
             {!sel ? <div className="flex flex-1 flex-col items-center justify-center p-8" style={{ color: C.inkSoft }}><MessageSquare size={36} className="mb-2 opacity-50" aria-hidden /><p className="text-sm">Sélectionnez une conversation</p></div> : (
               <>
-                <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2.5 sm:px-4" style={{ borderColor: C.line }}>
+                  <header className="flex shrink-0 items-center gap-2 border-b px-2 py-2.5 sm:px-4" style={{ borderColor: C.line }}>
                   <button type="button" onClick={() => setMobileView("list")} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium hover:bg-gray-100 md:hidden" style={{ color: C.accent }} data-testid="button-back-to-list">
                     <ArrowLeft size={16} aria-hidden /> Conversations
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold" style={{ color: C.ink }}>{current?.conversation.subject}</p>
-                    <p className="truncate text-xs" style={{ color: C.inkSoft }}>{current?.collaborator?.fullName} · {current?.collaborator?.email}</p>
+                  <p className="truncate text-xs" style={{ color: C.inkSoft }}>{current?.collaborator && <CollaboratorIdentity person={current.collaborator} />}</p>
                     {current?.conversation.recipientName && <p className="mt-0.5 flex items-center gap-1 text-xs font-medium" style={{ color: C.accent }}><Building2 size={11} aria-hidden /> Destinataire choisi : {current.conversation.recipientName}</p>}
                   </div>
                 </header>

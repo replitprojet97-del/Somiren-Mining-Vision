@@ -1137,6 +1137,7 @@ export type AdminDocumentReturnOriginalDocument = AssignedDocument & ({
 export type AdminDocumentReturn = DocumentReturn & {
   documentTitle: string;
   collaboratorName: string;
+  collaboratorEmail: string;
   originalDocument: AdminDocumentReturnOriginalDocument;
 };
 

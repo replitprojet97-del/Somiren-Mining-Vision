@@ -1,6 +1,6 @@
 import { useListDocumentReturns, getListDocumentReturnsQueryKey } from "@workspace/api-client-react";
 import { DocOpenButton } from "../workspace/components/DocOpen";
-import { C, SectionCard } from "./shared";
+import { C, SectionCard, CollaboratorIdentity } from "./shared";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
 
@@ -20,7 +20,7 @@ export default function DocumentReturnsPanel() {
       : <div className="space-y-4">{query.data.returns.map(returned => <article key={returned.id}
         className="rounded-md border p-4" data-testid={`card-admin-document-return-${returned.id}`}>
         <h3 className="font-semibold text-sm">{returned.documentTitle}</h3>
-        <p className="text-xs mt-1" style={{ color: C.inkSoft }}>{returned.collaboratorName} · {w("Retourné le", "Returned on")} {localDateTime(returned.submittedAt)}</p>
+        <p className="text-xs mt-1" style={{ color: C.inkSoft }}><CollaboratorIdentity person={{ fullName: returned.collaboratorName, email: returned.collaboratorEmail }} showRole={false} /> · {w("Retourné le", "Returned on")} {localDateTime(returned.submittedAt)}</p>
         {returned.comment && <p className="mt-3 text-sm whitespace-pre-wrap break-words">{returned.comment}</p>}
         <div className="mt-2">
           <p className="text-xs font-semibold">{w("Document traité", "Processed document")}</p>

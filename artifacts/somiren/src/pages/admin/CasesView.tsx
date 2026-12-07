@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Plus, Save, X } from "lucide-react";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field, SkeletonRows, EmptyState } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field, SkeletonRows, EmptyState, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import { Link, useSearch } from "wouter";
 import WorkflowPanel from "@/components/workflow/WorkflowPanel";
@@ -65,7 +65,7 @@ export default function CasesView() {
               <Field label="Titre *"><Input value={form.title} onChange={(e:any)=>setForm(f=>({...f, title: e.target.value}))} /></Field>
               <Field label="Assigner à *"><Select value={form.assigneeId} onChange={(e:any)=>setForm(f=>({...f, assigneeId: e.target.value}))}>
                 <option value="">Sélectionner...</option>
-                {users.filter(u => u.role !== "ADMIN").map(u => <option key={u.id} value={u.id}>{u.fullName}{u.isActive ? "" : " · accès suspendu"}</option>)}
+                {users.filter(u => u.role !== "ADMIN").map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
               </Select></Field>
               <p className="text-xs sm:col-span-2" style={{ color: C.inkSoft }}>Un compte suspendu peut recevoir ce dossier ; il devra être réactivé pour y accéder.</p>
               <Field label="Priorité"><Select value={form.priority} onChange={(e:any)=>setForm(f=>({...f, priority: e.target.value}))}>
@@ -86,12 +86,13 @@ export default function CasesView() {
             {cases.filter(item => !focusedId || String(item.case.id) === focusedId).map((item) => {
               const c = item.case;
               const assignee = item.assignee;
+              const assigneeIdentity = users.find(user => user.id === assignee?.id) || assignee;
               return (
               <div key={c.id} className="p-4 rounded-md bg-white" style={{ border: `1px solid ${C.line}` }}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium" style={{ color: C.ink }}>{c.title} <span className="font-normal text-xs ml-2 text-gray-500">{c.reference}</span></p>
-                  <p className="text-[12.5px]" style={{ color: C.inkSoft }}>Assigné à {assignee?.fullName || "Personne"}</p>
+                  <p className="text-[12.5px]" style={{ color: C.inkSoft }}>Assigné à {assigneeIdentity?.fullName ? <CollaboratorIdentity person={assigneeIdentity} showStatus /> : "Personne"}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Pill tone={priorityTone(c.priority)}><PriorityLabel p={c.priority} /></Pill>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Users, Folder, Briefcase, Calendar, Activity, ArrowRight } from "lucide-react";
-import { C, SectionCard, Pill, SkeletonRows, EmptyState, activityLabel } from "./shared";
+import { C, SectionCard, Pill, SkeletonRows, EmptyState, activityLabel, CollaboratorIdentity } from "./shared";
 import { useAdminApi } from "./api";
 import { useLocation } from "wouter";
 import { WorkflowOverview } from "@/components/workflow/WorkflowPanel";
@@ -64,7 +64,7 @@ export default function DashboardView({ go }: any) {
                   <div key={a.id} className="flex items-start gap-3">
                     <Activity size={14} className="mt-0.5 shrink-0" style={{ color: C.inkFaint }} />
                     <div className="min-w-0">
-                      <p className="text-sm" style={{ color: C.ink }}><span className="font-medium">{actor?.fullName || "Inconnu"}</span> {a.action.startsWith("workflow:") ? `— ${workflowActionLabel(a.action.slice(9))}` : activityLabel(a.action)}</p>
+                      <p className="text-sm" style={{ color: C.ink }}>{actor ? <CollaboratorIdentity person={actor} /> : "Inconnu"} {a.action.startsWith("workflow:") ? `— ${workflowActionLabel(a.action.slice(9))}` : activityLabel(a.action)}</p>
                       <p className="text-[11.5px]" style={{ color: C.inkFaint }}>{new Date(a.createdAt).toLocaleString("fr-FR")}</p>
                     </div>
                   </div>

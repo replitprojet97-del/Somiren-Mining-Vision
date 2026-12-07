@@ -14,3 +14,4 @@
 - [Thèmes des fenêtres en portail](portal-theme-verification.md) — une action cliquable peut rester invisible si le portail perd les variables du thème privé.
 - [Accès administrateur initial](initial-admin-access.md) — conserver l’identifiant interne; l’adresse de connexion peut être un alias d’environnement sans migration de compte.
 - [Règles de conception de la V2](v2-design-scope.md) — faire évoluer la V1, sans mentions facultatives, simulations ni contenu de remplissage.
+- [Identification des personnes dans l’admin](admin-person-identification.md) — afficher nom et e-mail ensemble dans les choix et les suivis pour distinguer les homonymes.

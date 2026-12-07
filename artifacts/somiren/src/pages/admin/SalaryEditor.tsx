@@ -65,7 +65,7 @@ function displayDate(value: string) {
 }
 
 export default function SalaryEditor({ user, onFinanceVisibilityGranted }: {
-  user: { id: number; fullName: string; role: string };
+  user: { id: number; fullName: string; email: string; role: string };
   onFinanceVisibilityGranted: () => void;
 }) {
   const api = useAdminApi();
@@ -179,8 +179,9 @@ export default function SalaryEditor({ user, onFinanceVisibilityGranted }: {
   };
 
   return (
-    <SectionCard title={`Rémunération — ${user.fullName}`}>
+    <SectionCard title="Rémunération">
       <div className="space-y-4">
+        <p className="text-sm" style={{ color: C.inkSoft }}>{user.fullName} · {user.email}</p>
         {error && <p role="alert" className="rounded-md px-3 py-2 text-sm" style={{ color: C.red, background: C.redBg }}>{error}</p>}
         {success && <p role="status" className="rounded-md px-3 py-2 text-sm" style={{ color: C.green, background: C.greenBg }}>{success}</p>}
         {user.role === "ADMIN" ? (

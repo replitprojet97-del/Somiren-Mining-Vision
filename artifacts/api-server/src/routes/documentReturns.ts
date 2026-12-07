@@ -106,6 +106,7 @@ export function adminDocumentReturnsRouter(requireConfidentialAdmin: RequestHand
   router.get("/admin/document-returns", requireConfidentialAdmin, async (_req, res): Promise<void> => {
     const rows = await db.select({
       ...returnSelection(), documentTitle: documentsTable.title, collaboratorName: collaboratorsTable.fullName,
+      collaboratorEmail: collaboratorsTable.email,
       originalDocument: documentsTable,
     }).from(documentReturnsTable)
       .innerJoin(documentAssignmentsTable, eq(documentReturnsTable.assignmentId, documentAssignmentsTable.id))

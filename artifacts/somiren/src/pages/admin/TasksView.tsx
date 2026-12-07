@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { Plus, Save, X, Pencil, Trash2, RefreshCw } from "lucide-react";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import { Link, useSearch } from "wouter";
 import WorkflowPanel from "@/components/workflow/WorkflowPanel";
@@ -86,7 +86,7 @@ export default function TasksView() {
               <Field label="Titre *"><Input value={form.title} onChange={(e: any) => setForm(f => ({ ...f, title: e.target.value }))} /></Field>
               <Field label="Assigner à *"><Select value={form.assigneeId} onChange={(e: any) => setForm(f => ({ ...f, assigneeId: e.target.value, caseId: "" }))}>
                 <option value="">Sélectionner...</option>
-                {recipients.map(u => <option key={u.id} value={u.id}>{u.fullName}{u.isActive ? "" : " · accès suspendu"}</option>)}
+                {recipients.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
               </Select></Field>
               <p className="text-xs sm:col-span-2" style={{ color: C.inkSoft }}>Un compte suspendu peut recevoir cette tâche ; il devra être réactivé pour y accéder.</p>
               <Field label="Dossier"><Select value={form.caseId} disabled={!form.assigneeId} onChange={(e: any) => setForm(f => ({ ...f, caseId: e.target.value }))}>
@@ -107,12 +107,14 @@ export default function TasksView() {
         )}
         {loading && !tasks.length ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement...</p> : tasks.length === 0 ? (error ? null : <p className="text-sm" style={{ color: C.inkSoft }}>Aucune tâche.</p>) : (
           <div className="space-y-3">
-            {tasks.filter(t => (!focusedId || String(t.id) === focusedId) && (!focusedCase || String(t.caseId) === focusedCase)).map(t => (
+            {tasks.filter(t => (!focusedId || String(t.id) === focusedId) && (!focusedCase || String(t.caseId) === focusedCase)).map(t => {
+              const assignee = users.find(user => String(user.id) === String(t.assigneeId)) || { fullName: t.assigneeName };
+              return (
               <div key={t.id} className="p-4 rounded-md bg-white space-y-2" style={{ border: `1px solid ${C.line}` }}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium" style={{ color: C.ink }}>{t.title}</p>
-                    <p className="text-[12.5px]" style={{ color: C.inkSoft }}>{t.assigneeName}{t.caseTitle ? ` · ${t.caseTitle}` : ""}{t.dueAt ? ` · ${new Date(t.dueAt).toLocaleDateString("fr-FR")}` : ""}</p>
+                    <p className="text-[12.5px]" style={{ color: C.inkSoft }}><CollaboratorIdentity person={assignee} showStatus />{t.caseTitle ? ` · ${t.caseTitle}` : ""}{t.dueAt ? ` · ${new Date(t.dueAt).toLocaleDateString("fr-FR")}` : ""}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Pill tone={priorityTone(t.priority)}><PriorityLabel p={t.priority} /></Pill>
@@ -131,7 +133,7 @@ export default function TasksView() {
                   </div>
                 )}
               </div>
-            ))}
+            );})}
           </div>
         )}
       </SectionCard>

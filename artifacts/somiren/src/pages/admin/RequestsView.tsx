@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Plus, Save, X } from "lucide-react";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Field, Input, Select, Textarea, SkeletonRows, EmptyState } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Field, Input, Select, Textarea, SkeletonRows, EmptyState, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 
 export default function RequestsView() {
@@ -56,7 +56,7 @@ export default function RequestsView() {
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Assigner à *"><Select value={form.assigneeId} onChange={(e:any)=>setForm(f=>({...f, assigneeId: e.target.value}))}>
                 <option value="">Sélectionner...</option>
-                {users.map(u => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                {users.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
               </Select></Field>
               <Field label="Titre *"><Input value={form.title} onChange={(e:any)=>setForm(f=>({...f, title: e.target.value}))} /></Field>
               <Field label="Priorité"><Select value={form.priority} onChange={(e:any)=>setForm(f=>({...f, priority: e.target.value}))}>
@@ -77,12 +77,13 @@ export default function RequestsView() {
             {requests.map((item: any) => {
               const r = item.request;
               const assignee = item.assignee;
+              const assigneeIdentity = users.find(user => user.id === assignee?.id) || assignee;
               return (
               <div key={r.id} className="p-4 rounded-md flex items-center justify-between gap-3 bg-white" style={{ border: `1px solid ${C.line}` }}>
                 <div>
                   <p className="text-sm font-medium" style={{ color: C.ink }}>{r.title}</p>
                   <p className="text-[12.5px]" style={{ color: C.inkSoft }}>
-                    Assignée à {assignee?.fullName || "Inconnu"} {r.dueAt ? `· Échéance ${new Date(r.dueAt).toLocaleDateString("fr-FR")}` : ""}
+                     Assignée à {assigneeIdentity?.fullName ? <CollaboratorIdentity person={assigneeIdentity} showStatus /> : "Inconnu"} {r.dueAt ? `· Échéance ${new Date(r.dueAt).toLocaleDateString("fr-FR")}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

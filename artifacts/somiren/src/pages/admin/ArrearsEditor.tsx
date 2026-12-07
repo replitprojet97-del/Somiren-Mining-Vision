@@ -34,7 +34,7 @@ const requestLabel: Record<string, string> = {
 };
 
 export default function ArrearsEditor({ user, onPermissionsGranted }: {
-  user: { id: number; fullName: string; role: string };
+  user: { id: number; fullName: string; email: string; role: string };
   onPermissionsGranted: () => void;
 }) {
   const api = useAdminApi();
@@ -169,8 +169,9 @@ export default function ArrearsEditor({ user, onPermissionsGranted }: {
     setForm(current => ({ ...current, [key]: value }));
 
   return (
-    <SectionCard title={`Arriérés & demandes de régularisation — ${user.fullName}`}>
+    <SectionCard title="Arriérés & demandes de régularisation">
       <div className="space-y-4">
+        <p className="text-sm" style={{ color: C.inkSoft }}>{user.fullName} · {user.email}</p>
         {error && <p role="alert" className="rounded-md px-3 py-2 text-sm" style={{ color: C.red, background: C.redBg }}>{error}</p>}
         {success && <p role="status" className="rounded-md px-3 py-2 text-sm" style={{ color: C.green, background: C.greenBg }}>{success}</p>}
         {user.role === "ADMIN" ? (

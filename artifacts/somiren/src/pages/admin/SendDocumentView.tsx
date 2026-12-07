@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Send, Paperclip } from "lucide-react";
 import { uploadPrivateFile } from "@/lib/private-media";
 import { MAX_DOC_BYTES } from "@/types/media";
-import { C, SectionCard, PrimaryBtn, Field, Input, Select, Textarea, Feedback } from "./shared";
+import { C, SectionCard, PrimaryBtn, Field, Input, Select, Textarea, Feedback, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import DocumentReturnsPanel from "./DocumentReturnsPanel";
 
@@ -63,7 +63,7 @@ export default function SendDocumentView() {
           <Field label="Destinataire *">
             <Select value={form.collaboratorId} onChange={(e: any) => setForm(f => ({ ...f, collaboratorId: e.target.value, caseId: "" }))}>
               <option value="">Sélectionner...</option>
-              {users.map(u => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+              {users.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
             </Select>
           </Field>
           <Field label="Dossier associé (facultatif)">

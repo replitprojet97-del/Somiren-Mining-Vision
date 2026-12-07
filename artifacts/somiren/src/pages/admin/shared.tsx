@@ -27,6 +27,52 @@ export const C = {
   blueBg: "#E9F0F7",
 };
 
+export type CollaboratorIdentityData = {
+  fullName?: string | null;
+  email?: string | null;
+  role?: string | null;
+  isActive?: boolean;
+};
+
+export function collaboratorRoleLabel(role?: string | null): string | null {
+  if (role === "ADMIN") return "Administrateur";
+  if (role === "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR") return "Assistante exécutive et conseillère stratégique";
+  if (role === "COLLABORATOR") return "Collaborateur";
+  return role || null;
+}
+
+export function collaboratorOptionLabel(
+  person: CollaboratorIdentityData,
+  { includeRole = true, includeStatus = true }: { includeRole?: boolean; includeStatus?: boolean } = {},
+): string {
+  return [
+    person.fullName || "Nom inconnu",
+    person.email,
+    includeRole ? collaboratorRoleLabel(person.role) : null,
+    includeStatus && person.isActive === false ? "Accès suspendu" : null,
+  ].filter(Boolean).join(" · ");
+}
+
+export function CollaboratorIdentity({
+  person,
+  showRole = true,
+  showStatus = false,
+}: {
+  person: CollaboratorIdentityData;
+  showRole?: boolean;
+  showStatus?: boolean;
+}) {
+  const role = showRole ? collaboratorRoleLabel(person.role) : null;
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <span className="font-medium">{person.fullName || "Nom inconnu"}</span>
+      {person.email && <span className="text-xs" style={{ color: C.inkSoft }}>{person.email}</span>}
+      {role && <span className="rounded px-1.5 py-0.5 text-[10px] font-medium" style={{ background: C.blueBg, color: C.blue }}>{role}</span>}
+      {showStatus && person.isActive === false && <span className="rounded px-1.5 py-0.5 text-[10px] font-medium" style={{ background: C.redBg, color: C.red }}>Accès suspendu</span>}
+    </span>
+  );
+}
+
 export function Pill({ tone = "neutral", children }: { tone?: string, children: ReactNode }) {
   const tones: any = {
     neutral: { bg: "#ECEFF1", fg: C.inkSoft },

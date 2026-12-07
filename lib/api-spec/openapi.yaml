@@ -2263,10 +2263,11 @@ components:
       allOf:
         - $ref: "#/components/schemas/DocumentReturn"
         - type: object
-          required: [documentTitle, collaboratorName, originalDocument]
+          required: [documentTitle, collaboratorName, collaboratorEmail, originalDocument]
           properties:
             documentTitle: { type: string }
             collaboratorName: { type: string }
+            collaboratorEmail: { type: string, format: email }
             originalDocument:
               allOf:
                 - $ref: "#/components/schemas/AssignedDocument"
