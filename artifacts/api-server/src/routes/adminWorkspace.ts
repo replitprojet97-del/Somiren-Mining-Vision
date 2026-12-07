@@ -781,6 +781,15 @@ router.post("/conversations", requireAdminAccess as any, requireConfidentialAdmi
   res.status(201).json({ conversation });
 });
 router.get("/admin/activity", async (_req, res): Promise<void> => { const activity = await db.select({ activity: activityLogsTable, actor: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email } }).from(activityLogsTable).innerJoin(collaboratorsTable, eq(activityLogsTable.collaboratorId, collaboratorsTable.id)).orderBy(desc(activityLogsTable.createdAt)).limit(200); res.json({ activity }); });
-router.get("/admin/security", async (_req, res): Promise<void> => { const [count] = await db.select({ count: sql<number>`count(*)::int` }).from(collaboratorSessionsTable).where(gt(collaboratorSessionsTable.expiresAt, new Date())); res.json({ adminSessionProtection: true, backendVideoPermission: true, adminTwoFactor: false, activeSessionCount: count?.count ?? 0 }); });
+router.get("/admin/security", async (_req, res): Promise<void> => {
+  const [counts, factors] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(collaboratorSessionsTable).where(gt(collaboratorSessionsTable.expiresAt, new Date())),
+    db.select({ enabled: sql<boolean>`${collaboratorTwoFactorTable.secretCiphertext} IS NOT NULL` })
+      .from(collaboratorTwoFactorTable).where(eq(collaboratorTwoFactorTable.collaboratorId, actor(res).id)).limit(1),
+  ]);
+  res.json({ adminSessionProtection: true, backendVideoPermission: true,
+    adminTwoFactor: actor(res).email !== BOOTSTRAP_ADMIN_EMAIL && Boolean(factors[0]?.enabled),
+    activeSessionCount: counts[0]?.count ?? 0 });
+});
 
 export default router;

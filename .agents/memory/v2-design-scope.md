@@ -47,6 +47,12 @@ La V2 doit être immédiatement reconnaissable pour une personne qui connaît d�
 
 ## Revue des espaces privés
 
+Le fonctionnement actuel de la visioconférence doit rester identique. Seuls l’affichage et la disposition des boutons et des éléments de la page peuvent être améliorés.
+
+**Why:** L’utilisateur demande explicitement de ne pas modifier le fonctionnement des appels.
+
+**How to apply:** Garder les mêmes autorisations, fenêtres horaires, étapes de connexion, gestion caméra et lecteur pendant les améliorations esthétiques.
+
 La revue esthétique de l’administration et de l’espace utilisateur doit inclure une observation directe de chaque page des menus et de ses interactions en session connectée, pas seulement une lecture du code.
 
 **Why:** L’utilisateur a précisé : « Quand je parle d’explorer, c’est vraiment regarder les pages, une vue directe de chaque page. »

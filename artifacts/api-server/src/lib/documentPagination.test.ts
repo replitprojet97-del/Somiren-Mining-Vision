@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { RenderAdminDocumentTemplateBody } from "@workspace/api-zod";
 import { renderPdf } from "./documentRenderers";
-import { documentDraftSchema, validateDocumentDraft, type DocumentDraft, type DocumentTemplateDefinition } from "./documentTemplates";
+import { documentDraftSchema, starterDocumentTemplates, validateDocumentDraft, type DocumentDraft, type DocumentTemplateDefinition } from "./documentTemplates";
 
 const extractorAvailable = !spawnSync("pdftotext", ["-v"]).error;
 const draft: DocumentDraft = {
@@ -44,4 +44,37 @@ test("document size limits are explicit and never truncate an accepted draft", (
   assert.equal(documentDraftSchema.parse({ ...draft, values: { content: "a".repeat(50000) } }).values.content!.length, 50000);
   assert.equal(documentDraftSchema.safeParse({ ...draft, values: { content: "a".repeat(50001) } }).success, false);
   assert.equal(documentDraftSchema.safeParse({ ...draft, values: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`field${i}`, "a".repeat(45000)])) }).success, false);
+});
+
+test("short institutional documents stay on one A4 page with readable margins", { skip: !extractorAvailable }, async () => {
+  const sentence = "Les pièces du dossier ont été examinées. Les responsabilités et les échéances sont définies. ";
+  for (const template of starterDocumentTemplates) {
+    const textFields = template.definition.fields.filter(f => f.type === "textarea");
+    const portion = Math.floor(1800 / Math.max(1, textFields.length));
+    const values = Object.fromEntries(template.definition.fields.map(field => [field.id,
+      field.type === "textarea" ? sentence.repeat(30).slice(0, portion) : "Responsable de test",
+    ]));
+    const output = await renderPdf(template, { ...draft, title: template.title, values });
+    const result = spawnSync("pdftotext", ["-bbox", "-", "-"], { input: output });
+    assert.equal(result.status, 0);
+    const xml = result.stdout.toString();
+    assert.equal((xml.match(/<page /g) || []).length, 1, `${template.title} unnecessarily overflowed`);
+    assert.match(xml, /width="595\.2\d+"/, "A4 width");
+    assert.match(xml, /height="841\.8\d+"/, "A4 height");
+    for (const word of xml.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"/g)) {
+      assert.ok(Number(word[1]) >= 53 && Number(word[3]) <= 543, `${template.title}: text outside the side margins`);
+      assert.ok(Number(word[2]) >= 0 && Number(word[4]) < 825, `${template.title}: text clipped at the bottom`);
+    }
+    const text = spawnSync("pdftotext", ["-", "-"], { input: output }).stdout.toString();
+    for (const label of ["Constats", "Recommandations", "Question examinée", "Analyse", "Conclusion", "Participants", "Points abordés", "Décisions et actions"]) {
+      assert.ok(text.split("\n").filter(line => line.trim() === label).length <= 1, `${template.title}: duplicated heading ${label}`);
+    }
+  }
+});
+
+test("optional empty report sections do not leave empty headings", { skip: !extractorAvailable }, async () => {
+  const template = starterDocumentTemplates.find(item => item.category === "rapport")!;
+  const output = await renderPdf(template, { ...draft, values: { summary: "Synthèse courte.", findings: "", recommendations: "", signatory: "" } });
+  const text = spawnSync("pdftotext", ["-", "-"], { input: output }).stdout.toString();
+  assert.ok(!text.includes("Constats") && !text.includes("Recommandations"));
 });

@@ -11,6 +11,7 @@ import { useMarkConversationRead } from "@/hooks/use-message-read";
 import { format } from "date-fns";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export default function Comms() {
   const { w, lang, dateLocale } = useWorkspaceLocale();
@@ -138,20 +139,24 @@ export default function Comms() {
   return (
     <div className="space-y-5 h-full flex flex-col relative">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0">
-        <h1 className="text-xl font-semibold" style={{ color: C.ink }}>{w("Messages & audios", "Messages & audio")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight" style={{ color: C.ink }}>{w("Messages & audios", "Messages & audio")}</h1>
         <button 
           onClick={() => setIsCreating(true)}
-          className="px-4 py-2 rounded-md text-sm font-medium text-white transition-opacity hover:opacity-90" 
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 md:shrink-0"
           style={{ background: C.copper }}
         >
-          {w("Nouveau message", "New message")}
+          <Send size={16} />{w("Nouveau message", "New message")}
         </button>
       </div>
 
       <p className="text-sm" style={{ color: C.inkSoft }}>{w("Écrivez ou envoyez un vocal à la Direction générale ou à un département, sans attendre de premier message. Les échanges restent confidentiels entre vous et l’administration.", "Send a message or audio to General Management or a department without waiting for a first message. Exchanges remain private between you and the administration.")}</p>
       {isError && <p role="alert" className="text-sm text-red-600">{w("Impossible de charger vos conversations.", "Unable to load your conversations.")} <button className="underline" onClick={() => refetch()}>{w("Réessayer", "Try again")}</button></p>}
-      <div className="flex-1 bg-white rounded-lg flex flex-col md:flex-row overflow-hidden min-h-[500px]" style={{ border: `1px solid ${C.line}` }}>
-        <div className="w-full md:w-1/3 md:border-r overflow-y-auto max-h-60 md:max-h-none" style={{ borderColor: C.line }}>
+      <div className="flex flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-sm md:max-h-[800px] md:flex-row" style={{ border: `1px solid ${C.line}`, minHeight: 540 }}>
+        <div className="max-h-64 w-full overflow-y-auto border-b md:max-h-none md:w-[300px] md:shrink-0 md:border-b-0 md:border-r xl:w-[340px]" style={{ borderColor: C.line }}>
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-white px-4 py-3.5" style={{ borderColor: C.line }}>
+            <h2 className="text-xs font-bold uppercase tracking-wider" style={{ color: C.inkSoft }}>{w("Conversations", "Conversations")}</h2>
+            <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ color: C.inkSoft, background: C.copperSoft }}>{conversations?.length ?? 0}</span>
+          </div>
           {!conversations?.length ? (
             <div className="p-8 text-center" style={{ color: C.inkFaint }}>
               <MessageSquare className="mx-auto mb-2 opacity-50" size={24} />
@@ -159,9 +164,9 @@ export default function Comms() {
             </div>
           ) : (
             conversations.map((c: any) => (
-              <div key={c.id} role="button" tabIndex={0} aria-pressed={sel === String(c.id)} onClick={() => setSel(String(c.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(String(c.id)); } }} className="p-4 cursor-pointer hover:bg-gray-50 border-b" style={{ borderColor: C.line, background: sel === String(c.id) ? C.copperSoft : undefined }} data-testid={`conversation-${c.id}`}>
+              <div key={c.id} role="button" tabIndex={0} aria-pressed={sel === String(c.id)} onClick={() => setSel(String(c.id))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(String(c.id)); } }} className="cursor-pointer border-b border-l-[3px] p-4 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px]" style={{ borderBottomColor: C.line, borderLeftColor: sel === String(c.id) ? C.copper : "transparent", background: sel === String(c.id) ? C.copperSoft : undefined }} data-testid={`conversation-${c.id}`}>
                 <div className="flex justify-between items-start mb-1">
-                  <p className="font-semibold text-sm truncate pr-2" style={{ color: C.ink }}>{c.subject}</p>
+                  <p className="truncate pr-2 text-sm font-semibold" title={c.subject} style={{ color: C.ink }}>{c.subject}</p>
                   <span className="text-[11px] whitespace-nowrap" style={{ color: C.inkSoft }}>
                     {format(new Date(c.updatedAt), "dd MMM", { locale: dateLocale })}
                   </span>
@@ -177,9 +182,10 @@ export default function Comms() {
         </div>
         <div className="flex-1 min-w-0 flex flex-col">
           {!sel ? (
-            <div className="flex-1 flex flex-col items-center justify-center bg-gray-50/50">
+            <div className="flex min-h-64 flex-1 flex-col items-center justify-center bg-gray-50/50 px-6 py-12 text-center">
               <MessageSquare size={48} color={C.line} className="mb-4" />
               <p className="text-sm font-medium" style={{ color: C.inkSoft }}>{w("Sélectionnez une conversation", "Select a conversation")}</p>
+              <p className="mt-2 max-w-xs text-xs leading-relaxed" style={{ color: C.inkSoft }}>{w("Retrouvez ici vos échanges avec la Direction et les départements.", "Find your exchanges with Management and departments here.")}</p>
             </div>
           ) : (
             <>
@@ -195,14 +201,15 @@ export default function Comms() {
       </div>
 
       {isCreating && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg w-full max-w-lg shadow-xl overflow-hidden max-h-[calc(100dvh-2rem)] flex flex-col">
+        <Dialog open onOpenChange={open => { if (!open && !isSubmitting) closeComposer(); }}>
+          <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-xl bg-white p-0 [&>button.absolute]:hidden" onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => { if (isSubmitting) event.preventDefault(); }}>
             <div className="flex justify-between items-center p-4 border-b shrink-0" style={{ borderColor: C.line }}>
-              <h3 className="font-semibold" style={{ color: C.ink }}>{w("Nouvelle conversation", "New conversation")}</h3>
+              <DialogTitle className="font-semibold" style={{ color: C.ink }}>{w("Nouvelle conversation", "New conversation")}</DialogTitle>
               <button type="button" onClick={closeComposer} disabled={isSubmitting} aria-label={w("Fermer", "Close")} className="p-1 rounded hover:bg-gray-100 disabled:opacity-50">
                 <X size={20} color={C.inkSoft} />
               </button>
             </div>
+            <DialogDescription className="sr-only">{w("Choisissez un département ou la Direction générale et rédigez votre message ou enregistrez un audio.", "Choose a department or General Management and write your message or record audio.")}</DialogDescription>
             <div className="p-4 space-y-4 overflow-y-auto min-h-0">
               {submitError && <p className="text-sm text-red-600" role="alert">{localizeSubmitError(submitError, lang)}</p>}
               <div>
@@ -211,7 +218,7 @@ export default function Comms() {
                     id="conversation-recipient"
                     value={recipientDepartmentId}
                     onChange={event => setRecipientDepartmentId(event.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-md bg-white"
+                  className="min-h-11 w-full rounded-md bg-white px-3 py-2 text-sm"
                     style={{ border: `1px solid ${C.line}` }}
                   >
                     <option value="">{w("Direction générale", "General Management")}</option>
@@ -252,14 +259,14 @@ export default function Comms() {
               </div>
               <AudioComposer mode="both" onChange={setAudioDraft} />
             </div>
-            <div className="p-4 bg-gray-50 flex justify-end gap-3 border-t shrink-0" style={{ borderColor: C.line }}>
+            <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t bg-gray-50 p-4 [&>button]:min-h-11" style={{ borderColor: C.line }}>
               <button type="button" onClick={closeComposer} disabled={isSubmitting} className="px-4 py-2 text-sm font-medium hover:bg-gray-200 rounded-md transition-colors disabled:opacity-50" style={{ color: C.ink }}>{w("Annuler", "Cancel")}</button>
               <button onClick={handleCreate} disabled={!subject.trim() || isSubmitting || createConversation.isPending || recipientDepartments.isLoading || recipientDepartments.isError} className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white rounded-md transition-opacity hover:opacity-90 disabled:opacity-50" style={{ background: C.copper }}>
                 {isSubmitting || createConversation.isPending ? w("Envoi…", "Sending…") : <><Send size={16} /> {w("Envoyer", "Send")}</>}
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

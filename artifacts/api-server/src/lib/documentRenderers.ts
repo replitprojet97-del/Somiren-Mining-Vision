@@ -31,6 +31,10 @@ function getFieldValue(definition: DocumentTemplateDefinition, draft: DocumentDr
 }
 
 type MetadataPair = [[string, string], [string, string]];
+const normalizedHeading = (text: string) => text.trim().replace(/[:\s]+$/u, "").toLocaleLowerCase("fr");
+function repeatsHeading(label: string, heading: string | undefined): boolean {
+  return !!heading && normalizedHeading(label) === normalizedHeading(heading);
+}
 
 function documentMetadataRows(template: TemplateForRender, draft: DocumentDraft): MetadataPair[] {
   const fields: Array<[string, string]> = [
@@ -52,8 +56,9 @@ function addPdfBlock(
   block: DocumentTemplateDefinition["sections"][number]["blocks"][number],
   definition: DocumentTemplateDefinition,
   draft: DocumentDraft,
+  precedingHeading?: string,
 ): Record<string, unknown> | undefined {
-  if (block.type === "heading") return { text: resolveTemplateText(block.text, draft), style: "sectionHeading", margin: [0, 14, 0, 5] };
+  if (block.type === "heading") return { text: resolveTemplateText(block.text, draft), headlineLevel: 1, style: "sectionHeading", margin: [0, 12, 0, 5] };
   if (block.type === "paragraph") {
     const text = resolveTemplateText(block.text, draft);
     return text ? { text, style: "body", margin: [0, 0, 0, 8] } : undefined;
@@ -66,7 +71,7 @@ function addPdfBlock(
         {
           width: 190,
           stack: [
-            { text: resolveTemplateText(block.text, draft), style: "signatureLabel", alignment: "right", margin: [0, 22, 0, 4] },
+            { text: resolveTemplateText(block.text, draft), style: "signatureLabel", alignment: "right", margin: [0, 18, 0, 4] },
             { canvas: [{ type: "line", x1: 0, y1: 0, x2: 190, y2: 0, lineWidth: 0.8, lineColor: SOMIREN_GOLD }] },
             { text: value || " ", style: "signatureName", alignment: "right", margin: [0, 3, 0, 0] },
           ],
@@ -79,7 +84,7 @@ function addPdfBlock(
   const label = getFieldLabel(definition, block.fieldId);
   return value ? {
     stack: [
-      { text: label, style: "label", margin: [0, 4, 0, 2] },
+      ...(!repeatsHeading(label, precedingHeading) ? [{ text: label, headlineLevel: 2, style: "label", margin: [0, 4, 0, 2] }] : []),
       { text: value, style: "body", margin: [0, 0, 0, 8] },
     ],
     // A filled textarea can span several pages; an unbreakable stack loses it.
@@ -104,7 +109,6 @@ export async function renderPdf(template: TemplateForRender, draft: DocumentDraf
   ]);
   const content: Array<Record<string, unknown>> = [
     { text: draft.title, style: "title" },
-    ...(draft.subject ? [{ text: draft.subject, style: "subtitle" }] : []),
     {
       table: {
         widths: [76, "*", 76, "*"],
@@ -126,9 +130,15 @@ export async function renderPdf(template: TemplateForRender, draft: DocumentDraf
   ];
 
   for (const section of template.definition.sections) {
-    content.push({ text: resolveTemplateText(section.title, draft), style: "sectionHeading", margin: [0, 12, 0, 5] });
-    for (const block of section.blocks) {
-      const rendered = addPdfBlock(block, template.definition, draft);
+    const sectionTitle = resolveTemplateText(section.title, draft);
+    const showTitle = !repeatsHeading(sectionTitle, draft.title) && !repeatsHeading(sectionTitle, template.title);
+    if (showTitle) content.push({ text: sectionTitle, headlineLevel: 1, style: "sectionHeading", margin: [0, 12, 0, 5] });
+    for (const [index, block] of section.blocks.entries()) {
+      const following = section.blocks[index + 1];
+      if (block.type === "heading" && following?.type === "field" && !draft.values[following.fieldId]?.trim()) continue;
+      const previous = section.blocks[index - 1];
+      const precedingHeading = index === 0 ? (showTitle ? sectionTitle : undefined) : previous?.type === "heading" ? resolveTemplateText(previous.text, draft) : undefined;
+      const rendered = addPdfBlock(block, template.definition, draft, precedingHeading);
       if (rendered) content.push(rendered);
     }
   }
@@ -138,6 +148,8 @@ export async function renderPdf(template: TemplateForRender, draft: DocumentDraf
     pageMargins: [54, 94, 54, 72],
     defaultStyle: { font: "SOMIREN", fontSize: 10, color: SOMIREN_INK },
     content,
+    pageBreakBefore: (node: { headlineLevel?: number }, following: unknown[], next: unknown[]) =>
+      !!node.headlineLevel && following.length === 0 && next.length > 0,
     header: () => ({
       stack: [
         { image: SOMIREN_LETTERHEAD_DATA_URI, width: 212, height: 37, margin: [0, 0, 0, 7] },
@@ -184,11 +196,13 @@ function paragraphsForBlock(
   block: DocumentTemplateDefinition["sections"][number]["blocks"][number],
   definition: DocumentTemplateDefinition,
   draft: DocumentDraft,
+  precedingHeading?: string,
 ): Paragraph[] {
   if (block.type === "heading") {
     return [new Paragraph({
       text: resolveTemplateText(block.text, draft),
       heading: HeadingLevel.HEADING_2,
+      keepNext: true,
       spacing: { before: 240, after: 100 },
       border: { bottom: { color: SOMIREN_GOLD.slice(1), size: 4, space: 4, style: BorderStyle.SINGLE } },
     })];
@@ -203,11 +217,13 @@ function paragraphsForBlock(
       new Paragraph({
         text: resolveTemplateText(block.text, draft),
         alignment: AlignmentType.RIGHT,
+        keepNext: value.length < 500,
         spacing: { before: 400, after: 80 },
       }),
       new Paragraph({
         children: [new TextRun({ text: "____________________________", color: SOMIREN_GOLD.slice(1) })],
         alignment: AlignmentType.RIGHT,
+        keepNext: value.length < 500,
         spacing: { after: 60 },
       }),
       new Paragraph({
@@ -219,10 +235,11 @@ function paragraphsForBlock(
   }
   if (!value) return [];
   return [
-    new Paragraph({
+    ...(!repeatsHeading(getFieldLabel(definition, block.fieldId), precedingHeading) ? [new Paragraph({
       children: [new TextRun({ text: `${getFieldLabel(definition, block.fieldId)} :`, bold: true, color: SOMIREN_NAVY.slice(1) })],
       spacing: { before: 100, after: 50 },
-    }),
+      keepNext: true,
+    })] : []),
     ...value.split(/\r?\n/).map(line => new Paragraph({ text: line || " ", spacing: { after: 80 } })),
   ];
 }
@@ -251,11 +268,6 @@ export async function renderDocx(template: TemplateForRender, draft: DocumentDra
       style: "SOMIRENTitle",
       spacing: { before: 80, after: 80 },
     }),
-    ...(draft.subject ? [new Paragraph({
-      text: draft.subject,
-      style: "SOMIRENSubtitle",
-      spacing: { after: 160 },
-    })] : []),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       columnWidths: [1400, 3400, 1400, 3400],
@@ -281,13 +293,22 @@ export async function renderDocx(template: TemplateForRender, draft: DocumentDra
     new Paragraph({ text: " ", spacing: { after: 120 } }),
   ];
   for (const section of template.definition.sections) {
-    children.push(new Paragraph({
-      text: resolveTemplateText(section.title, draft),
+    const sectionTitle = resolveTemplateText(section.title, draft);
+    const showTitle = !repeatsHeading(sectionTitle, draft.title) && !repeatsHeading(sectionTitle, template.title);
+    if (showTitle) children.push(new Paragraph({
+      text: sectionTitle,
       heading: HeadingLevel.HEADING_2,
+      keepNext: true,
       spacing: { before: 220, after: 120 },
       border: { bottom: { color: SOMIREN_GOLD.slice(1), size: 5, space: 4, style: BorderStyle.SINGLE } },
     }));
-    for (const block of section.blocks) children.push(...paragraphsForBlock(block, template.definition, draft));
+    for (const [index, block] of section.blocks.entries()) {
+      const following = section.blocks[index + 1];
+      if (block.type === "heading" && following?.type === "field" && !draft.values[following.fieldId]?.trim()) continue;
+      const previous = section.blocks[index - 1];
+      const heading = index === 0 ? (showTitle ? sectionTitle : undefined) : previous?.type === "heading" ? resolveTemplateText(previous.text, draft) : undefined;
+      children.push(...paragraphsForBlock(block, template.definition, draft, heading));
+    }
   }
 
   return Packer.toBuffer(new Document({

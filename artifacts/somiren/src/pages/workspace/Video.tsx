@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Video, ArrowRight, RefreshCw } from "lucide-react";
+import { Video, ArrowRight, RefreshCw, CalendarClock } from "lucide-react";
 import { C } from "@/lib/theme";
 import { conferenceWindow, type ConferenceMeeting } from "@/lib/conference-window";
 import { useMeetings } from "@/hooks/use-workspace";
@@ -149,14 +149,20 @@ export default function VideoView({ visible = true }: { visible?: boolean }) {
   }
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-xl font-semibold" style={{ color: C.ink }}>{w("Visioconférences", "Video conferences")}</h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight" style={{ color: C.ink }}>{w("Visioconférences", "Video conferences")}</h1>
+          <p className="mt-2 text-sm leading-relaxed" style={{ color: C.inkSoft }}>{w("Retrouvez les séances qui vous sont attribuées et rejoignez-les à l’heure prévue.", "Find your assigned sessions and join them at the scheduled time.")}</p>
+        </div>
+        {available.length > 0 && <span className="inline-flex min-h-9 items-center gap-2 rounded-full border bg-white px-3 text-xs font-semibold" style={{ borderColor: C.line, color: C.blue }}><Video size={14} />{available.length} {w("séance(s) disponible(s)", "available session(s)")}</span>}
+      </div>
       {ended && <p role="status" className="text-sm" style={{ color: C.ink }}>{w("La visioconférence est terminée.", "The video conference has ended.")}</p>}
       {error && !selected && <p className="text-sm text-red-600" role="alert">{localizeVideoError(error, lang)}</p>}
       {profileLoading || (permitted && meetings.isLoading) ? <p className="text-sm" style={{ color: C.inkSoft }}>{w("Chargement des visioconférences…", "Loading video conferences…")}</p>
         : permitted && meetings.isError && !session ? <p className="text-sm text-red-600" role="alert">{w("Les visioconférences sont momentanément indisponibles.", "Video conferences are temporarily unavailable.")}</p>
         : session && sessionMeeting && cameraStream ? (
-          <section className="space-y-4 rounded-lg bg-white p-5" style={{ border: `1px solid ${C.line}` }} aria-label={w("Visioconférence en cours", "Video conference in progress")}>
+          <section className="space-y-5 rounded-xl bg-white p-4 shadow-sm sm:p-6" style={{ border: `1px solid ${C.line}` }} aria-label={w("Visioconférence en cours", "Video conference in progress")}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-semibold" style={{ color: C.ink }}>{sessionMeeting.title}</h2>
             </div>
@@ -175,40 +181,41 @@ export default function VideoView({ visible = true }: { visible?: boolean }) {
               }} />
             </div>
           </section>
-        ) : available.length ? available.map(meeting => {
+        ) : available.length ? <div className="grid items-stretch gap-5 xl:grid-cols-2">{available.map(meeting => {
           const active = conferenceWindow(meeting, now) === "active";
           return (
-            <section key={meeting.id} className="flex flex-col items-center rounded-lg bg-white p-6 text-center" style={{ border: `1px solid ${C.line}` }} data-testid={`video-meeting-${meeting.id}`}>
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full" style={{ background: C.blueBg }}><Video size={28} color={C.blue} /></div>
+            <section key={meeting.id} className="flex min-w-0 flex-col items-start rounded-xl bg-white p-5 shadow-sm sm:p-6" style={{ border: `1px solid ${C.line}` }} data-testid={`video-meeting-${meeting.id}`}>
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl" style={{ background: C.blueBg }}><Video size={24} color={C.blue} /></div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide" style={{ color: C.blue }}>{active ? w("Une visioconférence en cours", "Video conference in progress") : w("Visioconférence programmée", "Scheduled video conference")}</p>
-              <h2 className="mb-2 text-lg font-semibold" style={{ color: C.ink }}>{meeting.title}</h2>
-              <p className="mb-4 text-sm" style={{ color: C.inkSoft }}>{formatDateTime(meeting.startsAt)}{meeting.endsAt ? ` – ${formatDateTime(meeting.endsAt)}` : ""}</p>
+              <h2 className="mb-3 break-words text-lg font-semibold" style={{ color: C.ink }}>{meeting.title}</h2>
+              <p className="mb-6 flex items-start gap-2 text-sm leading-relaxed" style={{ color: C.inkSoft }}><CalendarClock size={16} className="mt-0.5 shrink-0" />{formatDateTime(meeting.startsAt)}{meeting.endsAt ? ` – ${formatDateTime(meeting.endsAt)}` : ""}</p>
               {active ? <button type="button" disabled={busy} onClick={() => {
                 setError(null);
                 if (joined.current.has(meeting.id)) void join(meeting);
                 else setSelected(meeting);
-              }} className="flex items-center gap-2 rounded-md px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.blue }}>{w("Rejoindre", "Join")} <ArrowRight size={16} /></button>
+              }} className="mt-auto flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 sm:w-auto" style={{ background: C.blue }}>{w("Rejoindre", "Join")} <ArrowRight size={16} /></button>
                 : <p className="text-sm" style={{ color: C.inkSoft }}>{w("Vous pourrez rejoindre à l’heure programmée.", "You can join at the scheduled time.")}</p>}
             </section>
           );
-        }) : !ended ? (
-          <div className="flex items-center gap-4 rounded-lg bg-white p-6" style={{ border: `1px solid ${C.line}` }}>
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full" style={{ background: C.blueBg }}><Video size={24} color={C.blue} /></div>
-            <p className="text-sm font-medium" style={{ color: C.ink }}>{w("Aucune visioconférence en cours", "No video conferences at this time")}</p>
+        })}</div> : !ended ? (
+          <div className="flex flex-col items-center justify-center gap-4 rounded-xl bg-white px-6 py-14 text-center shadow-sm sm:py-20" style={{ border: `1px solid ${C.line}` }}>
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl" style={{ background: C.blueBg }}><Video size={28} color={C.blue} /></div>
+            <div className="max-w-md"><p className="font-semibold" style={{ color: C.ink }}>{w("Aucune visioconférence en cours", "No video conferences at this time")}</p>
+              <p className="mt-2 text-sm leading-relaxed" style={{ color: C.inkSoft }}>{w("Vos prochaines séances apparaîtront ici lorsqu’elles vous seront attribuées.", "Your upcoming sessions will appear here when they are assigned to you.")}</p></div>
           </div>
         ) : null}
       <Dialog open={visible && Boolean(selected)} onOpenChange={open => {
         if (!open) cancelEntry();
       }}>
-        <DialogContent className="bg-white">
+        <DialogContent className="rounded-xl bg-white">
            <DialogTitle style={{ color: C.ink }}>{w("Rejoindre la visioconférence", "Join the video conference")}</DialogTitle>
           <DialogDescription style={{ color: C.inkSoft }}>
             {selected?.title}
           </DialogDescription>
           {error && <p className="text-sm text-red-600" role="alert">{localizeVideoError(error, lang)}</p>}
           <DialogFooter>
-            <button type="button" onClick={cancelEntry} className="rounded-md px-4 py-2 text-sm" style={{ color: C.inkSoft }}>{w("Annuler", "Cancel")}</button>
-             <button type="button" onClick={() => selected && void join(selected)} disabled={busy} className="rounded-md px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.blue }}>{busy ? w("Connexion…", "Connecting…") : w("Rejoindre", "Join")}</button>
+            <button type="button" onClick={cancelEntry} className="min-h-11 rounded-md border px-4 py-2 text-sm" style={{ color: C.inkSoft, borderColor: C.line }}>{w("Annuler", "Cancel")}</button>
+             <button type="button" onClick={() => selected && void join(selected)} disabled={busy} className="min-h-11 rounded-md px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.blue }}>{busy ? w("Connexion…", "Connecting…") : w("Rejoindre", "Join")}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

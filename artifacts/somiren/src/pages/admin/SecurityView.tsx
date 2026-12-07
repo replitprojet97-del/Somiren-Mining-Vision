@@ -3,9 +3,12 @@ import { Lock, Server, Video, Activity, ShieldCheck } from "lucide-react";
 import { useLocation } from "wouter";
 import { C, SectionCard, Feedback, GhostBtn } from "./shared";
 import { useAdminApi } from "./api";
+import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 
 export default function SecurityView() {
   const api = useAdminApi();
+  const { profile } = useWorkspaceAuth();
+  const initialAccount = profile?.email === "admin@somiren.local";
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setLocation] = useLocation();
@@ -24,14 +27,14 @@ export default function SecurityView() {
               <Lock size={16} style={{ color: C.ink }} />
               <p className="text-sm font-semibold" style={{ color: C.ink }}>Authentification Admin</p>
             </div>
-            <p className="text-[13px] mb-1 leading-relaxed" style={{ color: C.inkSoft }}>MFA (2FA) : {data?.adminTwoFactor ? "Activé" : "Non configuré"}</p>
+            <p className="text-[13px] mb-1 leading-relaxed" style={{ color: C.inkSoft }}>MFA (2FA) : {initialAccount ? "Accès initial conservé sans MFA" : !data ? "Vérification…" : data.adminTwoFactor ? "Activé" : "Non configuré"}</p>
             <p className="text-[13px] leading-relaxed" style={{ color: C.inkSoft }}>
               Sessions par cookie HttpOnly : {data?.adminSessionProtection ? "Actif" : "Indisponible"}.
             </p>
             <div className="mt-3">
-              <GhostBtn icon={ShieldCheck} onClick={() => setLocation("/espace-collaborateur/security")} data-testid="link-personal-security">
+              {initialAccount ? <p className="text-[13px] leading-relaxed" style={{ color: C.inkSoft }}>L’accès actuel de ce compte initial est conservé. La double authentification est disponible pour les comptes administrateurs nominatifs.</p> : <GhostBtn icon={ShieldCheck} onClick={() => setLocation("/espace-collaborateur/security")} data-testid="link-personal-security">
                 {data?.adminTwoFactor ? "Gérer ma double authentification" : "Configurer ma double authentification"}
-              </GhostBtn>
+              </GhostBtn>}
             </div>
           </div>
           <div className="p-4 rounded-md" style={{ border: `1px solid ${C.line}`, background: C.bg }}>

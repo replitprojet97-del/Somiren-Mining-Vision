@@ -185,3 +185,17 @@ mtime_ms = 1795956658582
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:524a6f23-fe63-4bf6-9580-61f84752f582/2febdc8c-c2ef-42b5-b97f-f4488428bb47/acceba8a-c592-4ff3-9152-45864ad8d59f"
 storage_version_token = "1795956946237445"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "BpSLB0PtU5FLFskgrHO32"
+uri = "file://.local/pdf-quality-review/exemple-note-controle.pdf"
+type = "pdf"
+title = "PDF de contrôle — note interne A4"
+description = "Exemple fictif d’une page, généré avec le moteur PDF de l’application et vérifié visuellement. Aucune attribution à un collaborateur."
+logical_id = "c557cc53-37c8-475f-9537-6a98213c8ccb"
+content_hash = "sha256:0cf185b8229eb6fbf6fc9dd39e9643e077b3252fc080049d586cf5931e55f8b1"
+size = 44380
+mtime_ms = 1796651651828
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:524a6f23-fe63-4bf6-9580-61f84752f582/c557cc53-37c8-475f-9537-6a98213c8ccb/2460496a-e12f-4ef3-864d-93a9cbc775ba"
+storage_version_token = "1796651792720343"
+content_type = "application/pdf"

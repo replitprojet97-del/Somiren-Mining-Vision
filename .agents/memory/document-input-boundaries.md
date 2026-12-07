@@ -14,3 +14,9 @@ L’aperçu intégré doit afficher les pages du véritable PDF produit, sans d�
 **Why:** Un fichier valide pouvait apparaître comme une simple icône « Open » dans l’iframe, sans montrer les pages, notamment dans les navigateurs de test et sur mobile.
 
 **How to apply:** Garder un rendu PDF côté navigateur avec pagination et un lien vers le fichier original ; vérifier des pixels effectivement dessinés et la navigation entre pages, pas seulement le statut HTTP ou la signature du fichier.
+
+« Un document qui doit faire une seule page ne doit pas en faire deux. » Contrôler aussi les marges et le rendu visuel du fichier final, pas uniquement sa génération.
+
+**Why:** L’utilisateur exige ce contrôle avant de confirmer la qualité des PDF.
+
+**How to apply:** Tester des contenus courts et intermédiaires représentatifs avec comptage des pages et inspection visuelle ; conserver les contenus réellement longs sur plusieurs pages sans perte de texte.
