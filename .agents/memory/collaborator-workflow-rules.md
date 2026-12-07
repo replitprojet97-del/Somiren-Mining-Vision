@@ -44,3 +44,9 @@ Keep private message drafts, including audio blobs, volatile and scoped to the a
 **Why:** Navigation should not discard a collaborator's unsent work, but a shared device must not expose it after sign-out. This intentionally favors confidentiality over recovery after a browser reload.
 
 **How to apply:** Preserve drafts between internal pages and conversation switches; destroy the whole draft store on sign-out or account change. Verify both navigation retention and a sign-out/sign-in boundary whenever draft persistence evolves.
+
+A suspended collaborator remains assignable to new cases and tasks, but cannot access or act on them until reactivated. Deleting an account must not silently erase assigned work, documents, financial data, messages or activity history.
+
+**Why:** The user explicitly needs administrators to prepare work for a blocked account before restoring access and requested removal of created accounts. Existing business records must remain intact when an account is removed.
+
+**How to apply:** Keep suspension separate from the ability to assign cases/tasks. Offer permanent deletion only to non-protected collaborator accounts, and reject it with clear linked-record categories whenever operational history exists; do not cascade-delete business records.

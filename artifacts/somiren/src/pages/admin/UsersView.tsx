@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, Unlock, Lock, Edit3, CheckCircle2, UserPlus } from "lucide-react";
+import { Search, Unlock, Lock, Edit3, CheckCircle2, UserPlus, Trash2 } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -33,6 +33,7 @@ export default function UsersView({ currentUserId }: { currentUserId?: number | 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [pendingUserIds, setPendingUserIds] = useState<string[]>([]);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -101,6 +102,26 @@ export default function UsersView({ currentUserId }: { currentUserId?: number | 
       setError(err.error || "Erreur lors du déblocage de l’accès.");
     } finally {
       setRestoringId(null);
+    }
+  };
+
+  const handleDeleteCollaborator = async (user: any) => {
+    const userId = String(user.id);
+    if (deletingId === userId) return;
+    const confirmed = window.confirm(
+      `Supprimer définitivement le compte de ${user.fullName} ? Cette action est irréversible. Les dossiers, tâches, documents et historiques liés seront conservés et empêcheront la suppression.`
+    );
+    if (!confirmed) return;
+    setDeletingId(userId); setError(null); setSuccess(null);
+    try {
+      await api.del(`/admin/collaborators/${userId}`);
+      setSuccess(`Le compte de ${user.fullName} a été supprimé.`);
+      if (String(selected?.id) === String(user.id)) setSelected(null);
+      await load();
+    } catch (err: any) {
+      setError(err.error || "Impossible de supprimer ce compte.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -190,6 +211,20 @@ export default function UsersView({ currentUserId }: { currentUserId?: number | 
                           data-testid={`button-suspend-collaborator-${u.id}`}
                         >
                           <Lock size={13} /> Suspendre
+                        </button>
+                      )}
+                      {u.role !== "ADMIN" && String(u.id) !== String(currentUserId ?? "") && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCollaborator(u)}
+                          disabled={deletingId === String(u.id) || pendingUserIds.includes(u.id)}
+                          title="Supprimer le compte"
+                          aria-label={`Supprimer le compte de ${u.fullName}`}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-red-50 transition-colors disabled:opacity-50"
+                          style={{ color: C.red, border: `1px solid ${C.line}` }}
+                          data-testid={`button-delete-collaborator-${u.id}`}
+                        >
+                          <Trash2 size={13} /> {deletingId === String(u.id) ? "Suppression…" : "Supprimer"}
                         </button>
                       )}
                     </div>

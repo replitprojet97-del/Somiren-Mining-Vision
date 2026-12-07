@@ -55,8 +55,8 @@ router.post("/admin/tasks", async (req, res): Promise<void> => {
     }
     const [recipient] = await tx.select().from(collaboratorsTable)
       .where(eq(collaboratorsTable.id, body.data.assigneeId)).for("update").limit(1);
-    if (!recipient?.isActive || recipient.role === "ADMIN") {
-      return { error: "An active collaborator is required" };
+    if (!recipient || recipient.role === "ADMIN") {
+      return { error: "Un compte collaborateur est requis." };
     }
     if (body.data.caseId) {
       const [record] = await tx.select({ id: casesTable.id, status: casesTable.status }).from(casesTable)
@@ -107,8 +107,8 @@ router.patch("/admin/tasks/:id", async (req, res): Promise<void> => {
     const assigneeId = body.data.assigneeId ?? existing.assigneeId;
     const [recipient] = await tx.select().from(collaboratorsTable)
       .where(eq(collaboratorsTable.id, assigneeId)).for("update").limit(1);
-    if (!recipient?.isActive || recipient.role === "ADMIN") {
-      return { error: "An active collaborator is required", status: 400 };
+    if (!recipient || recipient.role === "ADMIN") {
+      return { error: "Un compte collaborateur est requis.", status: 400 };
     }
     const caseId = body.data.caseId === undefined ? existing.caseId : body.data.caseId;
     if (caseId) {

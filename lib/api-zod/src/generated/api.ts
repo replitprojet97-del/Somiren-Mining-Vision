@@ -1470,6 +1470,16 @@ export const MarkWorkspaceConversationReadResponse = zod.object({
 
 
 
+export const DeleteCollaboratorAccountParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const DeleteCollaboratorAccountResponse = zod.void()
+
+
+
+
+
 export const ListCollaboratorArrearsParams = zod.object({
   "collaboratorId": zod.coerce.number().int().min(1)
 })

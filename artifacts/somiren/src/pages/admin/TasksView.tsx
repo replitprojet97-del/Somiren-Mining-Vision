@@ -41,7 +41,7 @@ export default function TasksView() {
     return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, [load, editing]);
 
-  const recipients = useMemo(() => users.filter(u => u.isActive && u.role !== "ADMIN"), [users]);
+  const recipients = useMemo(() => users.filter(u => u.role !== "ADMIN"), [users]);
   const caseChoices = useMemo(() => cases.filter(c => String(c.assigneeId) === form.assigneeId), [cases, form.assigneeId]);
 
   const startEdit = (t: any) => {
@@ -86,8 +86,9 @@ export default function TasksView() {
               <Field label="Titre *"><Input value={form.title} onChange={(e: any) => setForm(f => ({ ...f, title: e.target.value }))} /></Field>
               <Field label="Assigner à *"><Select value={form.assigneeId} onChange={(e: any) => setForm(f => ({ ...f, assigneeId: e.target.value, caseId: "" }))}>
                 <option value="">Sélectionner...</option>
-                {recipients.map(u => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                {recipients.map(u => <option key={u.id} value={u.id}>{u.fullName}{u.isActive ? "" : " · accès suspendu"}</option>)}
               </Select></Field>
+              <p className="text-xs sm:col-span-2" style={{ color: C.inkSoft }}>Un compte suspendu peut recevoir cette tâche ; il devra être réactivé pour y accéder.</p>
               <Field label="Dossier"><Select value={form.caseId} disabled={!form.assigneeId} onChange={(e: any) => setForm(f => ({ ...f, caseId: e.target.value }))}>
                 <option value="">Aucun</option>
                 {caseChoices.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}

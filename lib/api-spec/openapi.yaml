@@ -1178,6 +1178,21 @@ paths:
         "401": { description: Authentication required }
         "403": { description: Internal messaging permission required }
         "404": { description: Conversation not found }
+  /admin/collaborators/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    delete:
+      operationId: deleteCollaboratorAccount
+      tags: [admin-users]
+      responses:
+        "204": { description: Account deleted; related operational history is retained and prevents deletion }
+        "400": { description: Invalid id or self-deletion is not allowed }
+        "403": { description: Protected administrator accounts cannot be deleted }
+        "404": { description: Account not found }
+        "409": { description: Account is linked to operational records }
   /admin/collaborators/{collaboratorId}/arrears:
     get:
       operationId: listCollaboratorArrears

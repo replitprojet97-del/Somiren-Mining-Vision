@@ -51,6 +51,7 @@ test("task and case lifecycle, authorization, notifications, legacy preservation
       [904, "COLLABORATOR", ["workspace:read", "VIEW_ASSIGNED_TASKS"], true],
       [905, "COLLABORATOR", permissions, false],
       [906, "COLLABORATOR", ["workspace:read", "MANAGE_USERS"], true],
+      [907, "COLLABORATOR", permissions, false],
     ] as const) {
       await pool.query("INSERT INTO collaborators(id,email,full_name,role,permissions,password_hash,is_active) VALUES($1,$2,$3,$4,$5,'unused',$6)", [id, `workflow-${id}@example.test`, `Test ${id}`, role, JSON.stringify(perms), active]);
     }
@@ -63,7 +64,7 @@ test("task and case lifecycle, authorization, notifications, legacy preservation
     migrate();
     assert.deepEqual((await pool.query("SELECT status FROM workspace_cases WHERE id IN (902,903) ORDER BY id")).rows.map(r => r.status), ["active", "completed"]);
     const tokens = new Map<number, string>();
-    for (const id of [901, 902, 903, 904, 905, 906]) {
+    for (const id of [901, 902, 903, 904, 905, 906, 907]) {
       const token = randomBytes(32).toString("hex");
       tokens.set(id, token);
       await pool.query("INSERT INTO collaborator_sessions(collaborator_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '1 hour')", [id, createHash("sha256").update(token).digest("hex")]);
@@ -81,7 +82,7 @@ test("task and case lifecycle, authorization, notifications, legacy preservation
         method, headers: { "Content-Type": "application/json", ...(actor ? { cookie: `somiren_collaborator_session=${tokens.get(actor)}` } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      return { status: response.status, data: await response.json() as Record<string, any> };
+      return { status: response.status, data: response.status === 204 ? {} : await response.json() as Record<string, any> };
     };
     const path = (kind: string, admin = false, id = 901) => `/${admin ? "admin" : "workspace"}/work-items/${kind}/${id}/workflow`;
     const act = (actor: number, kind: string, action: string, expectedStatus: string, message = "", id = 901) =>
@@ -162,6 +163,30 @@ test("task and case lifecycle, authorization, notifications, legacy preservation
       assert.equal(task.status, 201);
       assert.equal(task.data.task.status, "pending");
       assert.equal((await call(904, path("case", false, c.data.case.id))).data.actions.includes("accept"), true);
+    });
+    await t.test("suspended collaborators can receive work; deletion preserves operational history", async () => {
+      assert.equal((await call(902, "/admin/collaborators/902", undefined, "DELETE")).status, 400);
+      assert.equal((await call(902, "/admin/collaborators/906", undefined, "DELETE")).status, 403);
+      const c = await call(902, "/admin/cases", { reference: "SUSPENDED-CASE", title: "Suspended recipient case", summary: "Queued while access is suspended", assigneeId: 905 });
+      assert.equal(c.status, 201);
+      assert.equal(c.data.case.assigneeId, 905);
+      const task = await call(902, "/admin/tasks", { title: "Suspended recipient task", assigneeId: 905, caseId: c.data.case.id });
+      assert.equal(task.status, 201);
+      assert.equal(task.data.task.assigneeId, 905);
+      assert.equal((await call(905, path("case", false, c.data.case.id))).status, 401);
+      const unassignedTask = await call(902, "/admin/tasks", { title: "Task reassigned to suspended user", assigneeId: 904 });
+      assert.equal(unassignedTask.status, 201);
+      const taskUpdate = await call(902, `/admin/tasks/${unassignedTask.data.task.id}`, { assigneeId: 905 }, "PATCH");
+      assert.equal(taskUpdate.status, 200);
+      assert.equal(taskUpdate.data.task.assigneeId, 905);
+      const blockedDelete = await call(902, "/admin/collaborators/905", undefined, "DELETE");
+      assert.equal(blockedDelete.status, 409);
+      assert.match(blockedDelete.data.error, /dossiers, tâches/);
+
+      const deleted = await call(902, "/admin/collaborators/907", undefined, "DELETE");
+      assert.equal(deleted.status, 204);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM collaborators WHERE id=907")).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_activity_logs WHERE collaborator_id=902 AND entity_id=907 AND action='deleted'")).rows[0].count, 1);
     });
   } finally {
     if (server) await new Promise<void>(resolve => server!.close(() => resolve()));

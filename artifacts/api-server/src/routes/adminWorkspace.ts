@@ -295,6 +295,62 @@ router.patch("/admin/collaborators/:id", requireUserManager, async (req, res): P
   if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
   res.json({ collaborator: publicCollaborator(result.collaborator!) });
 });
+router.delete("/admin/collaborators/:id", requireUserManager, async (req, res): Promise<void> => {
+  const id = validId(req.params.id);
+  if (!id.success) { res.status(400).json({ error: "Identifiant de compte invalide." }); return; }
+  const current = actor(res);
+  const result = await db.transaction(async tx => {
+    const [target] = await tx.select().from(collaboratorsTable)
+      .where(eq(collaboratorsTable.id, id.data)).for("update").limit(1);
+    if (!target) return { error: "Compte introuvable.", status: 404 };
+    if (target.id === current.id) return { error: "Vous ne pouvez pas supprimer votre propre compte.", status: 400 };
+    if (target.role === "ADMIN" || isProtectedCollaboratorAccount(target.role, target.email, target.permissions)) {
+      return { error: "Seuls les comptes collaborateurs non protégés peuvent être supprimés.", status: 403 };
+    }
+
+    const linkedRecords = await tx.execute(sql`
+      SELECT label FROM (
+        SELECT 'dossiers' AS label WHERE EXISTS (SELECT 1 FROM workspace_cases WHERE assignee_id = ${target.id})
+        UNION ALL SELECT 'tâches' WHERE EXISTS (SELECT 1 FROM workspace_tasks WHERE assignee_id = ${target.id})
+        UNION ALL SELECT 'fichiers privés' WHERE EXISTS (SELECT 1 FROM workspace_private_uploads WHERE uploaded_by_id = ${target.id})
+        UNION ALL SELECT 'documents' WHERE EXISTS (SELECT 1 FROM workspace_documents WHERE uploaded_by_id = ${target.id})
+        UNION ALL SELECT 'modèles de documents' WHERE EXISTS (SELECT 1 FROM workspace_document_templates WHERE created_by_id = ${target.id})
+        UNION ALL SELECT 'attributions de documents' WHERE EXISTS (SELECT 1 FROM workspace_document_assignments WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'demandes de la Direction' WHERE EXISTS (SELECT 1 FROM workspace_executive_requests WHERE assignee_id = ${target.id})
+        UNION ALL SELECT 'participations aux réunions' WHERE EXISTS (SELECT 1 FROM workspace_meeting_participants WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'conversations' WHERE EXISTS (SELECT 1 FROM workspace_conversations WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'messages envoyés' WHERE EXISTS (SELECT 1 FROM workspace_messages WHERE sender_id = ${target.id})
+        UNION ALL SELECT 'notes stratégiques' WHERE EXISTS (SELECT 1 FROM workspace_strategic_notes WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'contacts enregistrés' WHERE EXISTS (SELECT 1 FROM workspace_contacts WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'données de paie' WHERE EXISTS (SELECT 1 FROM workspace_financial_records WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'paiements' WHERE EXISTS (SELECT 1 FROM workspace_payments WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'arriérés' WHERE EXISTS (SELECT 1 FROM workspace_arrears WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'exigences de paiement' WHERE EXISTS (SELECT 1 FROM workspace_payment_requirements WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'justificatifs de paiement' WHERE EXISTS (SELECT 1 FROM workspace_payment_requirement_documents WHERE submitted_by_id = ${target.id})
+        UNION ALL SELECT 'historique d’activité' WHERE EXISTS (SELECT 1 FROM workspace_activity_logs WHERE collaborator_id = ${target.id})
+        UNION ALL SELECT 'autorisations de visioconférence' WHERE EXISTS (SELECT 1 FROM workspace_video_authorizations WHERE collaborator_id = ${target.id})
+      ) AS retained_records
+    `);
+    const labels = (linkedRecords.rows as { label: string }[]).map(row => row.label);
+    if (labels.length) {
+      return {
+        error: `Suppression refusée pour préserver ${labels.join(", ")}. Suspendez le compte ou réattribuez d’abord ces éléments.`,
+        status: 409,
+      };
+    }
+
+    await tx.delete(collaboratorsTable).where(eq(collaboratorsTable.id, target.id));
+    await tx.insert(activityLogsTable).values({
+      collaboratorId: current.id,
+      entityType: "collaborator",
+      entityId: target.id,
+      action: "deleted",
+    });
+    return { deleted: true };
+  });
+  if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
+  res.sendStatus(204);
+});
 router.get("/admin/roles", async (_req, res): Promise<void> => {
   const roles = await db.select().from(workspaceRolesTable).orderBy(workspaceRolesTable.label);
   res.json({ roles: roles.map(role => ({ ...role, permissions: effectiveWorkspacePermissions(role.label, role.permissions) })), availablePermissions: permissions });
@@ -354,8 +410,8 @@ const caseSchema = z.object({ reference: z.string().trim().min(1).max(100), titl
 router.get("/admin/cases", async (_req, res): Promise<void> => { const cases = await db.select({ case: casesTable, assignee: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email } }).from(casesTable).innerJoin(collaboratorsTable, eq(casesTable.assigneeId, collaboratorsTable.id)).orderBy(desc(casesTable.updatedAt)); res.json({ cases }); });
 router.post("/admin/cases", requireConfidentialAdmin, async (req, res): Promise<void> => {
   const body = caseSchema.safeParse(req.body); if (!body.success) { res.status(400).json({ error: "Invalid case" }); return; }
-  const [assignee] = await db.select().from(collaboratorsTable).where(and(eq(collaboratorsTable.id, body.data.assigneeId), eq(collaboratorsTable.isActive, true)));
-  if (!assignee) { res.status(400).json({ error: "Invalid active assignee" }); return; }
+  const [assignee] = await db.select().from(collaboratorsTable).where(eq(collaboratorsTable.id, body.data.assigneeId));
+  if (!assignee || assignee.role === "ADMIN") { res.status(400).json({ error: "Invalid collaborator assignee" }); return; }
   const item = await db.transaction(async tx => {
     const [item] = await tx.insert(casesTable).values({ ...body.data, status: "pending", progress: 0 }).returning();
     const permissions = [...new Set([...assignee.permissions, "workspace:read", "VIEW_ASSIGNED_CASES", "MANAGE_ASSIGNED_CASES"])];
@@ -368,7 +424,7 @@ router.post("/admin/cases", requireConfidentialAdmin, async (req, res): Promise<
 });
 router.patch("/admin/cases/:id", requireConfidentialAdmin, async (req, res): Promise<void> => {
   const id = validId(req.params.id); const body = caseSchema.partial().refine(v => Object.keys(v).length > 0).safeParse(req.body); if (!id.success || !body.success) { res.status(400).json({ error: "Invalid case update" }); return; }
-  if (body.data.assigneeId) { const [a] = await db.select({ id: collaboratorsTable.id }).from(collaboratorsTable).where(and(eq(collaboratorsTable.id, body.data.assigneeId), eq(collaboratorsTable.isActive, true))); if (!a) { res.status(400).json({ error: "Invalid active assignee" }); return; } }
+  if (body.data.assigneeId) { const [a] = await db.select({ id: collaboratorsTable.id, role: collaboratorsTable.role }).from(collaboratorsTable).where(eq(collaboratorsTable.id, body.data.assigneeId)); if (!a || a.role === "ADMIN") { res.status(400).json({ error: "Invalid collaborator assignee" }); return; } }
   const [existing] = await db.select().from(casesTable).where(eq(casesTable.id, id.data));
   if (!existing) { res.status(404).json({ error: "Case not found" }); return; }
   if ((body.data.status !== undefined && body.data.status !== existing.status) || body.data.progress !== undefined) {

@@ -65,8 +65,9 @@ export default function CasesView() {
               <Field label="Titre *"><Input value={form.title} onChange={(e:any)=>setForm(f=>({...f, title: e.target.value}))} /></Field>
               <Field label="Assigner à *"><Select value={form.assigneeId} onChange={(e:any)=>setForm(f=>({...f, assigneeId: e.target.value}))}>
                 <option value="">Sélectionner...</option>
-                {users.filter(u => u.isActive && u.role !== "ADMIN").map(u => <option key={u.id} value={u.id}>{u.fullName}</option>)}
+                {users.filter(u => u.role !== "ADMIN").map(u => <option key={u.id} value={u.id}>{u.fullName}{u.isActive ? "" : " · accès suspendu"}</option>)}
               </Select></Field>
+              <p className="text-xs sm:col-span-2" style={{ color: C.inkSoft }}>Un compte suspendu peut recevoir ce dossier ; il devra être réactivé pour y accéder.</p>
               <Field label="Priorité"><Select value={form.priority} onChange={(e:any)=>setForm(f=>({...f, priority: e.target.value}))}>
                 <option value="low">Basse</option><option value="normal">Normale</option><option value="high">Haute</option><option value="urgent">Urgente</option>
               </Select></Field>

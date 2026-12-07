@@ -5301,6 +5301,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getMarkWorkspaceConversationReadMutationOptions(options));
     }
 
+export const getDeleteCollaboratorAccountUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/collaborators/${id}`
+}
+
+export const deleteCollaboratorAccount = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteCollaboratorAccountUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCollaboratorAccountMutationKey = () => ['deleteCollaboratorAccount'] as const;
+
+export const getDeleteCollaboratorAccountMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCollaboratorAccount>>, TError,DeleteCollaboratorAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCollaboratorAccount>>, TError,DeleteCollaboratorAccountMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCollaboratorAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCollaboratorAccount>>, DeleteCollaboratorAccountMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteCollaboratorAccount(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCollaboratorAccountMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCollaboratorAccount>>>
+
+    export type DeleteCollaboratorAccountMutationError = ErrorType<void>
+    export type DeleteCollaboratorAccountMutationVariables = {id: number}
+
+    export const useDeleteCollaboratorAccount = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCollaboratorAccount>>, TError,DeleteCollaboratorAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCollaboratorAccount>>,
+        TError,
+        DeleteCollaboratorAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCollaboratorAccountMutationOptions(options));
+    }
+
 export const getListCollaboratorArrearsUrl = (collaboratorId: number,) => {
 
 
