@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, MessageSquare, ArrowLeft, Building2 } from "lucide-react";
+import { Plus, MessageSquare, ArrowLeft, Building2, Trash2, X } from "lucide-react";
 import { useMessageDrafts } from "@/contexts/MessageDraftsContext";
 import { useMessagePanelHeight } from "@/hooks/use-message-panel-height";
 import { C, SectionCard, PrimaryBtn, Field, Input, Select, Textarea, Feedback, SkeletonRows, EmptyState, GhostBtn, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
@@ -7,7 +7,7 @@ import { useAdminApi } from "./api";
 import ServicesPanel from "./ServicesPanel";
 import MessageThread from "../shared/MessageThread";
 import { errMsg } from "../shared/signed";
-import { useAdminConversations, useAdminCreateConversation, useAdminMessages, useAdminSendMessage, useAdminSenderServices } from "@/hooks/use-workspace";
+import { useAdminConversations, useAdminCreateConversation, useAdminDeleteConversation, useAdminDeleteMessage, useAdminDeleteMessages, useAdminMessages, useAdminSendMessage, useAdminSenderServices } from "@/hooks/use-workspace";
 
 export default function CommunicationsView() {
   const panelRef = useMessagePanelHeight();
@@ -30,12 +30,34 @@ export default function CommunicationsView() {
   const svc = useAdminSenderServices();
   const activeServices = (svc.data || []).filter(x => x.isActive);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteConv, setConfirmDeleteConv] = useState<any | null>(null);
   const msgs = useAdminMessages(sel);
   const send = useAdminSendMessage(sel);
+  const delConv = useAdminDeleteConversation();
+  const delMsg = useAdminDeleteMessage(sel);
+  const delMsgs = useAdminDeleteMessages(sel);
   const current = convs?.find((x: any) => x.conversation.id === sel);
   const selectedCollaborator = users.find(user => String(user.id) === f.collaboratorId);
 
   useEffect(() => { api.get("/admin/collaborators").then(r => setUsers(r.collaborators || [])).catch(() => {}); }, [api]);
+
+  const handleDeleteConversation = async () => {
+    if (!confirmDeleteConv || delConv.isPending) return;
+    setError(null);
+    const idToDelete = confirmDeleteConv.conversation.id;
+    try {
+      await delConv.mutateAsync(idToDelete);
+      drafts.clear(`admin:thread:${idToDelete}`);
+      if (sel === idToDelete) {
+        setSel(null);
+        setMobileView("list");
+      }
+      setConfirmDeleteConv(null);
+    } catch (e) {
+      setError(errMsg(e, "Suppression de la conversation impossible."));
+      setConfirmDeleteConv(null);
+    }
+  };
 
   const submit = async () => {
     if (create.isPending) return;
@@ -112,15 +134,83 @@ export default function CommunicationsView() {
                   <p className="truncate text-xs" style={{ color: C.inkSoft }}>{current?.collaborator && <CollaboratorIdentity person={current.collaborator} showStatus />}</p>
                     {current?.conversation.recipientName && <p className="mt-0.5 flex items-center gap-1 text-xs font-medium" style={{ color: C.accent }}><Building2 size={11} aria-hidden /> Destinataire choisi : {current.conversation.recipientName}</p>}
                   </div>
+                  {current && (
+                    <GhostBtn
+                      icon={Trash2}
+                      tone="danger"
+                      onClick={() => setConfirmDeleteConv(current)}
+                      data-testid="button-delete-conversation"
+                    >
+                      Supprimer
+                    </GhostBtn>
+                  )}
                 </header>
-                <MessageThread key={`admin:${sel}`} prefix="admin" conversationId={sel} mode="upload" services={activeServices} messages={msgs.data || []} loading={msgs.isLoading} error={msgs.isError ? "Messages indisponibles." : null}
-                  isMine={m => m.senderId !== current?.collaborator?.id} onSend={p => send.mutateAsync(p)} />
+                <MessageThread
+                  key={`admin:${sel}`}
+                  prefix="admin"
+                  conversationId={sel}
+                  mode="upload"
+                  services={activeServices}
+                  messages={msgs.data || []}
+                  loading={msgs.isLoading}
+                  error={msgs.isError ? "Messages indisponibles." : null}
+                  isMine={m => m.senderId !== current?.collaborator?.id}
+                  onSend={p => send.mutateAsync(p)}
+                  canDeleteMessages
+                  onDeleteMessage={messageId => delMsg.mutateAsync(messageId)}
+                  onDeleteMessages={messageIds => delMsgs.mutateAsync(messageIds)}
+                />
               </>
             )}
           </section>
         </div>
       </SectionCard>
       <ServicesPanel />
+
+      {confirmDeleteConv && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(15, 23, 42, 0.55)" }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-conversation-title"
+        >
+          <div className="w-full max-w-md rounded-md p-5 space-y-4 shadow-lg" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+            <div className="space-y-1">
+              <h3 id="delete-conversation-title" className="text-base font-semibold" style={{ color: C.ink }}>
+                Supprimer définitivement cette conversation ?
+              </h3>
+              <p className="text-sm font-medium" style={{ color: C.ink }}>
+                {confirmDeleteConv.conversation.subject}
+              </p>
+              {confirmDeleteConv.collaborator && (
+                <div className="pt-1">
+                  <CollaboratorIdentity person={confirmDeleteConv.collaborator} showStatus />
+                </div>
+              )}
+            </div>
+            <div className="rounded-md p-3 text-xs space-y-1" style={{ background: C.redBg, color: C.red, border: `1px solid ${C.red}` }}>
+              <p className="font-semibold">Suppression définitive sans trace</p>
+              <p>
+                Cette conversation, l’ensemble de ses messages, ses éventuels messages vocaux et ses notifications associées seront effacés définitivement pour tous les participants, sans laisser de trace.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <GhostBtn icon={X} onClick={() => setConfirmDeleteConv(null)} disabled={delConv.isPending}>Annuler</GhostBtn>
+              <button
+                type="button"
+                onClick={handleDeleteConversation}
+                disabled={delConv.isPending}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-opacity disabled:opacity-50"
+                style={{ background: C.red, color: "#FFFFFF" }}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {delConv.isPending ? "Suppression..." : "Supprimer sans trace"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -440,7 +440,43 @@ export const useAdminSendMessage = (id?: string | null) => {
     mutationFn: (data: any) => mediaRequest<any>(`/admin/conversations/${id}/messages`, json(data)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "conversations"] });
+      qc.invalidateQueries({ queryKey: ["admin", "conversations", id, "messages"] });
       qc.invalidateQueries({ queryKey: ["admin", "notifications"] });
+    },
+  });
+};
+
+export const useAdminDeleteConversation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string | number) => mediaRequest<any>(`/admin/conversations/${id}`, { method: "DELETE" }),
+    onSuccess: (_data, id) => {
+      qc.removeQueries({ queryKey: ["admin", "conversations", String(id), "messages"] });
+      qc.invalidateQueries({ queryKey: ["admin", "conversations"] });
+    },
+  });
+};
+
+export const useAdminDeleteMessage = (conversationId?: string | null) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string | number) =>
+      mediaRequest<any>(`/admin/conversations/${conversationId}/messages/${messageId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "conversations", conversationId, "messages"] });
+      qc.invalidateQueries({ queryKey: ["admin", "conversations"] });
+    },
+  });
+};
+
+export const useAdminDeleteMessages = (conversationId?: string | null) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (messageIds: Array<string | number>) =>
+      mediaRequest<any>(`/admin/conversations/${conversationId}/messages/delete`, json({ messageIds: messageIds.map(Number) })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "conversations", conversationId, "messages"] });
+      qc.invalidateQueries({ queryKey: ["admin", "conversations"] });
     },
   });
 };

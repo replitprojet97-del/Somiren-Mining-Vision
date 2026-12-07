@@ -1147,6 +1147,96 @@ router.get("/admin/conversations/:id/messages/:messageId/file", requireConfident
   if (!url) { req.log.warn("Private message audio signing failed"); res.status(502).json({ error: "Could not create a file download URL" }); return; }
   res.json({ url, fileName: asset.fileName, contentType: asset.contentType, expiresIn: 300 });
 });
+const bulkDeleteMessagesSchema = z.object({
+  messageIds: z.array(idSchema).min(1).max(500),
+}).strict();
+async function cleanupUnusedAudioUploads(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  assetIds: string[],
+): Promise<void> {
+  const uniqueIds = [...new Set(assetIds.filter(Boolean))];
+  if (!uniqueIds.length) return;
+  const stillReferenced = await tx.select({ audioAssetId: messagesTable.audioAssetId })
+    .from(messagesTable)
+    .where(inArray(messagesTable.audioAssetId, uniqueIds));
+  const keepIds = new Set(stillReferenced.map(row => row.audioAssetId).filter((v): v is string => Boolean(v)));
+  const orphanIds = uniqueIds.filter(assetId => !keepIds.has(assetId));
+  if (orphanIds.length) {
+    await tx.delete(privateUploadsTable).where(inArray(privateUploadsTable.id, orphanIds));
+  }
+}
+router.delete("/admin/conversations/:id/messages/:messageId", requireConfidentialAdmin, requireAdminPermission("USE_INTERNAL_MESSAGING"), async (req, res): Promise<void> => {
+  const id = validId(req.params.id), messageId = validId(req.params.messageId);
+  if (!id.success || !messageId.success) { res.status(400).json({ error: "Identifiant de message invalide." }); return; }
+  const result = await db.transaction(async tx => {
+    const [conversation] = await tx.select({ id: conversationsTable.id }).from(conversationsTable)
+      .where(eq(conversationsTable.id, id.data)).for("update").limit(1);
+    if (!conversation) return { error: "Conversation introuvable.", status: 404 };
+    const [deleted] = await tx.delete(messagesTable)
+      .where(and(eq(messagesTable.id, messageId.data), eq(messagesTable.conversationId, id.data)))
+      .returning({ id: messagesTable.id, audioAssetId: messagesTable.audioAssetId });
+    if (!deleted) return { error: "Message introuvable.", status: 404 };
+    if (deleted.audioAssetId) {
+      await cleanupUnusedAudioUploads(tx, [deleted.audioAssetId]);
+    }
+    return { deletedCount: 1 };
+  });
+  if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
+  res.json({ success: true, ...result });
+});
+router.post("/admin/conversations/:id/messages/delete", requireConfidentialAdmin, requireAdminPermission("USE_INTERNAL_MESSAGING"), async (req, res): Promise<void> => {
+  const id = validId(req.params.id);
+  const body = bulkDeleteMessagesSchema.safeParse(req.body);
+  if (!id.success || !body.success) { res.status(400).json({ error: "Sélection de messages invalide." }); return; }
+  const messageIds = [...new Set(body.data.messageIds)];
+  const result = await db.transaction(async tx => {
+    const [conversation] = await tx.select({ id: conversationsTable.id }).from(conversationsTable)
+      .where(eq(conversationsTable.id, id.data)).for("update").limit(1);
+    if (!conversation) return { error: "Conversation introuvable.", status: 404 };
+    const deleted = await tx.delete(messagesTable)
+      .where(and(eq(messagesTable.conversationId, id.data), inArray(messagesTable.id, messageIds)))
+      .returning({ id: messagesTable.id, audioAssetId: messagesTable.audioAssetId });
+    if (!deleted.length) return { error: "Aucun message correspondant trouvé.", status: 404 };
+    const audioIds = deleted.map(row => row.audioAssetId).filter((v): v is string => Boolean(v));
+    if (audioIds.length) {
+      await cleanupUnusedAudioUploads(tx, audioIds);
+    }
+    return { deletedCount: deleted.length };
+  });
+  if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
+  res.json({ success: true, ...result });
+});
+router.delete("/admin/conversations/:id", requireConfidentialAdmin, requireAdminPermission("USE_INTERNAL_MESSAGING"), async (req, res): Promise<void> => {
+  const id = validId(req.params.id);
+  if (!id.success) { res.status(400).json({ error: "Identifiant de conversation invalide." }); return; }
+  const result = await db.transaction(async tx => {
+    const [conversation] = await tx.select().from(conversationsTable)
+      .where(eq(conversationsTable.id, id.data)).for("update").limit(1);
+    if (!conversation) return { error: "Conversation introuvable.", status: 404 };
+    const msgRows = await tx.select({ id: messagesTable.id, audioAssetId: messagesTable.audioAssetId })
+      .from(messagesTable)
+      .where(eq(messagesTable.conversationId, conversation.id));
+    const audioIds = msgRows.map(row => row.audioAssetId).filter((v): v is string => Boolean(v));
+    await tx.delete(conversationsTable).where(eq(conversationsTable.id, conversation.id));
+    if (audioIds.length) {
+      await cleanupUnusedAudioUploads(tx, audioIds);
+    }
+    await tx.delete(notificationsTable).where(and(
+      eq(notificationsTable.collaboratorId, conversation.collaboratorId),
+      or(
+        eq(notificationsTable.body, `A conversation has been started: ${conversation.subject}`),
+        eq(notificationsTable.body, `You received a reply in: ${conversation.subject}`),
+      ),
+    ));
+    await tx.delete(activityLogsTable).where(and(
+      eq(activityLogsTable.entityType, "conversation"),
+      eq(activityLogsTable.entityId, conversation.id),
+    ));
+    return { deletedMessagesCount: msgRows.length };
+  });
+  if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
+  res.json({ success: true, ...result });
+});
 router.get("/admin/notifications", async (_req, res): Promise<void> => {
   const current = actor(res);
   res.json({ notifications: await db.select().from(notificationsTable).where(eq(notificationsTable.collaboratorId, current.id)).orderBy(desc(notificationsTable.createdAt)) });
