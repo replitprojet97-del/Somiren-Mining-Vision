@@ -2,6 +2,8 @@ import { Bell, CheckCheck } from "lucide-react";
 import { C, SectionCard, GhostBtn, Pill } from "./shared";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeWorkspaceNotification } from "@/lib/workspace-notifications";
+import { Link } from "wouter";
+import { safeNotificationPath } from "@/lib/workflow";
 import { useAdminNotifications, useAdminMarkNotificationRead, useAdminMarkAllNotificationsRead } from "@/hooks/use-workspace";
 
 export default function NotificationsView() {
@@ -24,6 +26,7 @@ export default function NotificationsView() {
                 <div className="flex items-center gap-2 flex-wrap"><p className="text-sm font-medium" style={{ color: C.ink }}>{localizeWorkspaceNotification(n, lang).title || "Notification"}</p>{!n.isRead && <Pill tone="info">Nouvelle</Pill>}</div>
                 <p className="text-[13px] mt-0.5 break-words" style={{ color: C.inkSoft }}>{localizeWorkspaceNotification({ ...n, body: n.message || n.body }, lang).body}</p>
                 <p className="text-[11px] mt-1" style={{ color: C.inkSoft }}>{new Date(n.createdAt).toLocaleString("fr-FR")}</p>
+                {safeNotificationPath(n.targetPath) && <Link href={safeNotificationPath(n.targetPath)!} className="text-sm underline">Ouvrir l’élément</Link>}
               </div>
               {!n.isRead && <button className="text-xs underline shrink-0" style={{ color: C.accent }} onClick={() => mark.mutate(n.id)}>Marquer lue</button>}
             </div>

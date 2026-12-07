@@ -8,6 +8,7 @@ import {
 import { and, asc, desc, eq, gt, gte, lte, ne, or, sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
+import { syncCaseProgress } from "../lib/workflowLocks";
 import { serviceAudioDownloadName } from "../lib/sender-service";
 import { getWorkspaceActor } from "./collaboratorAuth";
 import { cleanupReplacedProfilePhoto, consumeUpload, createDownloadUrl, getConsumedAsset } from "./privateMedia";
@@ -284,25 +285,16 @@ router.patch("/workspace/cases/:id", requirePermission("MANAGE_ASSIGNED_CASES"),
   const parsedId = idSchema.safeParse(req.params.id); const body = caseUpdateSchema.safeParse(req.body);
   if (!parsedId.success || !body.success) { res.status(400).json({ error: "Invalid case update" }); return; }
   const current = actor(res);
-  const [assignedCase] = await db.select({ id: casesTable.id }).from(casesTable).where(and(
+  const [assignedCase] = await db.select({ id: casesTable.id, status: casesTable.status }).from(casesTable).where(and(
     eq(casesTable.id, parsedId.data),
     eq(casesTable.assigneeId, current.id),
   ));
   if (!assignedCase) { res.status(404).json({ error: "Case not found" }); return; }
-  if (body.data.status === "completed") {
-    const openTasks = await db.select({ id: tasksTable.id }).from(tasksTable).where(and(
-      eq(tasksTable.caseId, parsedId.data),
-      ne(tasksTable.status, "completed"),
-    ));
-    if (openTasks.length > 0) {
-      res.status(409).json({ error: "Complete all open tasks before closing this case." });
-      return;
-    }
+  if ((body.data.status !== undefined && body.data.status !== assignedCase.status) || body.data.progress !== undefined) {
+    res.status(409).json({ error: "Utilisez les actions du suivi : accepter, demander des précisions ou soumettre à la Direction." }); return;
   }
   const details = { ...body.data }; delete details.notes;
   const [updated] = await db.update(casesTable).set({
-    status: body.data.status,
-    progress: body.data.status === "completed" ? 100 : body.data.progress,
     notes: body.data.notes,
     updatedAt: new Date(),
   })
@@ -322,13 +314,26 @@ router.get("/workspace/tasks", requirePermission("VIEW_ASSIGNED_TASKS"), async (
 router.post("/workspace/tasks", requirePermission("MANAGE_ASSIGNED_TASKS"), async (req, res): Promise<void> => {
   const body = z.object({ caseId: idSchema.optional(), title: textSchema.max(300), description: z.string().max(5000).optional(), priority: z.enum(["low", "normal", "high", "urgent"]).optional(), dueAt: z.coerce.date().nullable().optional() }).safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Invalid task" }); return; } const current = actor(res);
-  if (body.data.caseId) { const [workspaceCase] = await db.select().from(casesTable).where(and(eq(casesTable.id, body.data.caseId), eq(casesTable.assigneeId, current.id))); if (!workspaceCase) { res.status(404).json({ error: "Case not found" }); return; } }
-  const [task] = await db.insert(tasksTable).values({ ...body.data, assigneeId: current.id }).returning(); res.status(201).json({ task });
+  const result = await db.transaction(async tx => {
+    if (body.data.caseId) {
+      const [workspaceCase] = await tx.select().from(casesTable).where(and(eq(casesTable.id, body.data.caseId), eq(casesTable.assigneeId, current.id))).for("update");
+      if (!workspaceCase) return { error: "Case not found", status: 404 };
+      if (["completed", "submitted"].includes(workspaceCase.status)) return { error: "Le dossier doit être rouvert avant d’ajouter une tâche.", status: 409 };
+    }
+    const [task] = await tx.insert(tasksTable).values({ ...body.data, status: "pending", assigneeId: current.id }).returning();
+    await syncCaseProgress(tx, [task.caseId]);
+    return { task };
+  });
+  if ("error" in result) { res.status(result.status!).json({ error: result.error }); return; }
+  res.status(201).json(result);
 });
 router.patch("/workspace/tasks/:id", requirePermission("MANAGE_ASSIGNED_TASKS"), async (req, res): Promise<void> => {
   const parsedId = idSchema.safeParse(req.params.id); const body = taskUpdateSchema.safeParse(req.body);
   if (!parsedId.success || !body.success) { res.status(400).json({ error: "Invalid task update" }); return; }
   const current = actor(res);
+  if (body.data.status !== undefined) {
+    res.status(409).json({ error: "Utilisez les actions du suivi : accepter, demander des précisions ou soumettre à la Direction." }); return;
+  }
   const [updated] = await db.update(tasksTable).set({ status: body.data.status, comment: body.data.comment, updatedAt: new Date() }).where(and(eq(tasksTable.id, parsedId.data), eq(tasksTable.assigneeId, current.id))).returning();
   if (!updated) { res.status(404).json({ error: "Task not found" }); return; }
   await addActivity(current, "task", updated.id, "updated", body.data.comment ? { comment: body.data.comment } : {});

@@ -145,6 +145,78 @@ export const ReviseNativeWordCopyResponse = zod.object({
 })
 
 
+export const GetWorkflowSummaryParams = zod.object({
+  "scope": zod.enum(['workspace', 'admin'])
+})
+
+export const GetWorkflowSummaryResponse = zod.object({
+  "counts": zod.record(zod.string(), zod.number().int()),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "kind": zod.enum(['task', 'case']),
+  "title": zod.string(),
+  "status": zod.string(),
+  "due": zod.coerce.date().nullish()
+}))
+})
+
+
+
+
+
+export const GetWorkItemWorkflowParams = zod.object({
+  "scope": zod.enum(['workspace', 'admin']),
+  "kind": zod.enum(['task', 'case']),
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const GetWorkItemWorkflowResponse = zod.object({
+  "status": zod.string(),
+  "actions": zod.array(zod.string()),
+  "openTaskCount": zod.number().int(),
+  "history": zod.array(zod.object({
+  "id": zod.number().int(),
+  "action": zod.string(),
+  "author": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+
+
+
+export const ActOnWorkItemWorkflowParams = zod.object({
+  "scope": zod.enum(['workspace', 'admin']),
+  "kind": zod.enum(['task', 'case']),
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const actOnWorkItemWorkflowBodyMessageMax = 5000;
+
+
+
+export const ActOnWorkItemWorkflowBody = zod.object({
+  "action": zod.enum(['accept', 'clarify', 'submit', 'answer', 'revise', 'validate', 'resume', 'reopen']),
+  "expectedStatus": zod.string(),
+  "message": zod.string().max(actOnWorkItemWorkflowBodyMessageMax).optional()
+})
+
+export const ActOnWorkItemWorkflowResponse = zod.object({
+  "status": zod.string(),
+  "actions": zod.array(zod.string()),
+  "openTaskCount": zod.number().int(),
+  "history": zod.array(zod.object({
+  "id": zod.number().int(),
+  "action": zod.string(),
+  "author": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
 export const ListAdminTasksResponse = zod.object({
   "tasks": zod.array(zod.object({
   "id": zod.number().int(),
@@ -153,7 +225,7 @@ export const ListAdminTasksResponse = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "comment": zod.string().nullish(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
   "dueAt": zod.coerce.date().nullish(),
   "assigneeId": zod.number().int(),
@@ -180,7 +252,7 @@ export const CreateAdminTaskBody = zod.object({
   "caseId": zod.number().int().min(1).nullish(),
   "description": zod.string().max(createAdminTaskBodyDescriptionMax).optional(),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']).optional(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']).optional(),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']).optional(),
   "dueAt": zod.coerce.date().nullish()
 })
 
@@ -192,7 +264,7 @@ export const CreateAdminTaskResponse = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "comment": zod.string().nullish(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
   "dueAt": zod.coerce.date().nullish(),
   "assigneeId": zod.number().int(),
@@ -225,7 +297,7 @@ export const UpdateAdminTaskBody = zod.object({
   "caseId": zod.number().int().min(1).nullish(),
   "description": zod.string().max(updateAdminTaskBodyDescriptionMax).optional(),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']).optional(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']).optional(),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']).optional(),
   "dueAt": zod.coerce.date().nullish(),
   "comment": zod.string().max(updateAdminTaskBodyCommentMax).nullish()
 })
@@ -238,7 +310,7 @@ export const UpdateAdminTaskResponse = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "comment": zod.string().nullish(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
   "dueAt": zod.coerce.date().nullish(),
   "assigneeId": zod.number().int(),
@@ -268,7 +340,7 @@ export const ListWorkspaceTasksResponse = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "comment": zod.string().nullish(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
   "dueAt": zod.coerce.date().nullish(),
   "assigneeId": zod.number().int(),
@@ -290,7 +362,7 @@ export const updateWorkspaceTaskBodyCommentMax = 2000;
 
 
 export const UpdateWorkspaceTaskBody = zod.object({
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']).optional(),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']).optional(),
   "comment": zod.string().max(updateWorkspaceTaskBodyCommentMax).nullish()
 })
 
@@ -302,7 +374,7 @@ export const UpdateWorkspaceTaskResponse = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "comment": zod.string().nullish(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
   "dueAt": zod.coerce.date().nullish(),
   "assigneeId": zod.number().int(),
@@ -343,7 +415,7 @@ export const GetWorkspaceCaseDetailsResponse = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "comment": zod.string().nullish(),
-  "status": zod.enum(['todo', 'in_progress', 'blocked', 'completed']),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']),
   "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
   "dueAt": zod.coerce.date().nullish(),
   "assigneeId": zod.number().int(),
@@ -387,7 +459,7 @@ export const updateWorkspaceCaseBodyClarificationRequestMax = 2000;
 
 
 export const UpdateWorkspaceCaseBody = zod.object({
-  "status": zod.enum(['active', 'waiting', 'completed', 'on_hold']).optional(),
+  "status": zod.enum(['pending', 'todo', 'active', 'waiting', 'on_hold', 'blocked', 'in_progress', 'clarification_requested', 'submitted', 'revision_required', 'completed']).optional(),
   "progress": zod.number().int().min(updateWorkspaceCaseBodyProgressMin).max(updateWorkspaceCaseBodyProgressMax).optional(),
   "notes": zod.string().max(updateWorkspaceCaseBodyNotesMax).optional(),
   "comment": zod.string().min(1).max(updateWorkspaceCaseBodyCommentMax).optional(),

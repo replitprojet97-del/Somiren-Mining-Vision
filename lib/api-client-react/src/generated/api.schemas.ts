@@ -94,15 +94,58 @@ export interface AdminDocumentDraftInput {
   values?: AdminDocumentDraftInputValues;
 }
 
-export type WorkspaceTaskStatus = typeof WorkspaceTaskStatus[keyof typeof WorkspaceTaskStatus];
+export type WorkItemStatus = typeof WorkItemStatus[keyof typeof WorkItemStatus];
 
 
-export const WorkspaceTaskStatus = {
+export const WorkItemStatus = {
+  pending: 'pending',
   todo: 'todo',
-  in_progress: 'in_progress',
+  active: 'active',
+  waiting: 'waiting',
+  on_hold: 'on_hold',
   blocked: 'blocked',
+  in_progress: 'in_progress',
+  clarification_requested: 'clarification_requested',
+  submitted: 'submitted',
+  revision_required: 'revision_required',
   completed: 'completed',
 } as const;
+
+export type WorkItemActionAction = typeof WorkItemActionAction[keyof typeof WorkItemActionAction];
+
+
+export const WorkItemActionAction = {
+  accept: 'accept',
+  clarify: 'clarify',
+  submit: 'submit',
+  answer: 'answer',
+  revise: 'revise',
+  validate: 'validate',
+  resume: 'resume',
+  reopen: 'reopen',
+} as const;
+
+export interface WorkItemAction {
+  action: WorkItemActionAction;
+  expectedStatus: string;
+  /** @maxLength 5000 */
+  message?: string;
+}
+
+export type WorkItemWorkflowHistoryItem = {
+  id: number;
+  action: string;
+  author: string;
+  message: string;
+  createdAt: string;
+};
+
+export interface WorkItemWorkflow {
+  status: string;
+  actions: string[];
+  openTaskCount: number;
+  history: WorkItemWorkflowHistoryItem[];
+}
 
 export type WorkspaceTaskPriority = typeof WorkspaceTaskPriority[keyof typeof WorkspaceTaskPriority];
 
@@ -124,7 +167,7 @@ export interface WorkspaceTask {
   description: string;
   /** @nullable */
   comment?: string | null;
-  status: WorkspaceTaskStatus;
+  status: WorkItemStatus;
   priority: WorkspaceTaskPriority;
   /** @nullable */
   dueAt?: string | null;
@@ -149,16 +192,6 @@ export const AdminTaskInputPriority = {
   urgent: 'urgent',
 } as const;
 
-export type AdminTaskInputStatus = typeof AdminTaskInputStatus[keyof typeof AdminTaskInputStatus];
-
-
-export const AdminTaskInputStatus = {
-  todo: 'todo',
-  in_progress: 'in_progress',
-  blocked: 'blocked',
-  completed: 'completed',
-} as const;
-
 export interface AdminTaskInput {
   /**
      * @minLength 1
@@ -175,7 +208,7 @@ export interface AdminTaskInput {
   /** @maxLength 5000 */
   description?: string;
   priority?: AdminTaskInputPriority;
-  status?: AdminTaskInputStatus;
+  status?: WorkItemStatus;
   /** @nullable */
   dueAt?: string | null;
 }
@@ -188,16 +221,6 @@ export const AdminTaskUpdatePriority = {
   normal: 'normal',
   high: 'high',
   urgent: 'urgent',
-} as const;
-
-export type AdminTaskUpdateStatus = typeof AdminTaskUpdateStatus[keyof typeof AdminTaskUpdateStatus];
-
-
-export const AdminTaskUpdateStatus = {
-  todo: 'todo',
-  in_progress: 'in_progress',
-  blocked: 'blocked',
-  completed: 'completed',
 } as const;
 
 export interface AdminTaskUpdate {
@@ -216,7 +239,7 @@ export interface AdminTaskUpdate {
   /** @maxLength 5000 */
   description?: string;
   priority?: AdminTaskUpdatePriority;
-  status?: AdminTaskUpdateStatus;
+  status?: WorkItemStatus;
   /** @nullable */
   dueAt?: string | null;
   /**
@@ -226,18 +249,8 @@ export interface AdminTaskUpdate {
   comment?: string | null;
 }
 
-export type WorkspaceTaskUpdateStatus = typeof WorkspaceTaskUpdateStatus[keyof typeof WorkspaceTaskUpdateStatus];
-
-
-export const WorkspaceTaskUpdateStatus = {
-  todo: 'todo',
-  in_progress: 'in_progress',
-  blocked: 'blocked',
-  completed: 'completed',
-} as const;
-
 export interface WorkspaceTaskUpdate {
-  status?: WorkspaceTaskUpdateStatus;
+  status?: WorkItemStatus;
   /**
      * @maxLength 2000
      * @nullable
@@ -311,18 +324,8 @@ export interface WorkspaceCaseDetails {
   documents: WorkspaceDocument[];
 }
 
-export type WorkspaceCaseUpdateStatus = typeof WorkspaceCaseUpdateStatus[keyof typeof WorkspaceCaseUpdateStatus];
-
-
-export const WorkspaceCaseUpdateStatus = {
-  active: 'active',
-  waiting: 'waiting',
-  completed: 'completed',
-  on_hold: 'on_hold',
-} as const;
-
 export interface WorkspaceCaseUpdate {
-  status?: WorkspaceCaseUpdateStatus;
+  status?: WorkItemStatus;
   /**
      * @minimum 0
      * @maximum 100
@@ -1296,6 +1299,29 @@ export type RenderAdminDocumentTemplatePreview = typeof RenderAdminDocumentTempl
 export const RenderAdminDocumentTemplatePreview = {
   NUMBER_1: '1',
 } as const;
+
+export type GetWorkflowSummary200Counts = {[key: string]: number};
+
+export type GetWorkflowSummary200ItemsItemKind = typeof GetWorkflowSummary200ItemsItemKind[keyof typeof GetWorkflowSummary200ItemsItemKind];
+
+
+export const GetWorkflowSummary200ItemsItemKind = {
+  task: 'task',
+  case: 'case',
+} as const;
+
+export type GetWorkflowSummary200ItemsItem = {
+  id: number;
+  kind: GetWorkflowSummary200ItemsItemKind;
+  title: string;
+  status: string;
+  due?: string | null;
+};
+
+export type GetWorkflowSummary200 = {
+  counts: GetWorkflowSummary200Counts;
+  items: GetWorkflowSummary200ItemsItem[];
+};
 
 export type SetWorkspaceProfilePhoto200 = {
   updated: true;

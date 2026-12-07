@@ -57,7 +57,7 @@ test("default department messaging, audio and conversation isolation across coll
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
       );
       CREATE TABLE workspace_notifications (
-        id SERIAL PRIMARY KEY, collaborator_id INTEGER, title TEXT, body TEXT, is_read BOOLEAN DEFAULT FALSE,
+        id SERIAL PRIMARY KEY, collaborator_id INTEGER, title TEXT, body TEXT, target_path TEXT, is_read BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
       );
       CREATE TABLE workspace_message_read_cursors (

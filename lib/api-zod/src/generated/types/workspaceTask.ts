@@ -5,8 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { WorkItemStatus } from './workItemStatus';
 import type { WorkspaceTaskPriority } from './workspaceTaskPriority';
-import type { WorkspaceTaskStatus } from './workspaceTaskStatus';
 
 export interface WorkspaceTask {
   id: number;
@@ -18,7 +18,7 @@ export interface WorkspaceTask {
   description: string;
   /** @nullable */
   comment?: string | null;
-  status: WorkspaceTaskStatus;
+  status: WorkItemStatus;
   priority: WorkspaceTaskPriority;
   /** @nullable */
   dueAt?: Date | null;

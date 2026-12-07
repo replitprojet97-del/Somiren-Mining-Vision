@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { Users, Folder, Briefcase, Calendar, Activity, ArrowRight } from "lucide-react";
 import { C, SectionCard, Pill } from "./shared";
 import { useAdminApi } from "./api";
+import { useLocation } from "wouter";
+import { WorkflowOverview } from "@/components/workflow/WorkflowPanel";
+import { workflowActionLabel } from "@/lib/workflow";
 
 function StatCard({ icon: Icon, label, value, tone, onClick }: any) {
   const tones: any = {
@@ -25,6 +28,7 @@ function StatCard({ icon: Icon, label, value, tone, onClick }: any) {
 
 export default function DashboardView({ go }: any) {
   const api = useAdminApi();
+  const [, setLocation] = useLocation();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +46,7 @@ export default function DashboardView({ go }: any) {
 
   return (
     <div className="space-y-5">
+      <WorkflowOverview scope="admin" onOpen={setLocation} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
         <StatCard icon={Users} label="Collaborateurs actifs" value={counts.activeCollaborators} tone="green" onClick={() => go("users")} />
         <StatCard icon={Folder} label="Dossiers en cours" value={counts.openCases} tone="blue" onClick={() => go("cases")} />
@@ -59,7 +64,7 @@ export default function DashboardView({ go }: any) {
                   <div key={a.id} className="flex items-start gap-3">
                     <Activity size={14} className="mt-0.5 shrink-0" style={{ color: C.inkFaint }} />
                     <div className="min-w-0">
-                      <p className="text-sm" style={{ color: C.ink }}><span className="font-medium">{actor?.fullName || "Inconnu"}</span> — {a.action}</p>
+                      <p className="text-sm" style={{ color: C.ink }}><span className="font-medium">{actor?.fullName || "Inconnu"}</span> — {a.action.startsWith("workflow:") ? workflowActionLabel(a.action.slice(9)) : a.action}</p>
                       <p className="text-[11.5px]" style={{ color: C.inkFaint }}>{new Date(a.createdAt).toLocaleString("fr-FR")}</p>
                     </div>
                   </div>

@@ -49,6 +49,7 @@ export const useDashboard = (enabled = true) => {
     queryKey: ["workspace", "dashboard"],
     queryFn: async () => api("/workspace/dashboard"),
     enabled,
+    refetchInterval: POLL,
   });
 };
 
@@ -58,6 +59,7 @@ export const useCases = (enabled = true) => {
     queryKey: ["workspace", "cases"],
     queryFn: async () => (await api("/workspace/cases")).cases,
     enabled,
+    refetchInterval: POLL,
   });
 };
 
@@ -91,6 +93,7 @@ export const useTasks = (enabled = true) => {
     queryKey: ["workspace", "tasks"],
     queryFn: async () => (await api("/workspace/tasks")).tasks,
     enabled,
+    refetchInterval: POLL,
   });
 };
 

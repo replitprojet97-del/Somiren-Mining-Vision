@@ -31,4 +31,10 @@ On receiving a task or case, the user must first be able to accept it or request
 
 **Why:** The user requested consistent, easy-to-understand actions across the collaborator and admin workspaces, specifically including the executive assistant and strategic advisor.
 
-**How to apply:** Keep acceptance, requests for clarification and completion distinct and recognizable on both task and case screens. Do not treat assignment alone as acceptance. Whether General Management must additionally validate completion requires clarification.
+**How to apply:** Keep acceptance, requests for clarification and completion distinct and recognizable on both task and case screens. Do not treat assignment alone as acceptance.
+
+General Management must validate submitted work before it becomes completed. A reply to a clarification returns the item to acceptance rather than starting it silently. Corrections require instructions and a new submission.
+
+**Why:** The user approved this common lifecycle to make the collaborator and administration workspaces consistent.
+
+**How to apply:** Accepting a case does not accept its tasks. Validating its last task does not close the case: all linked tasks must be validated, then the case must be submitted and validated separately. Preserve existing records' states rather than mass-resetting or retroactively revalidating them.

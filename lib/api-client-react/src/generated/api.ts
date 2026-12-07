@@ -44,6 +44,7 @@ import type {
   DocumentReturnInput,
   DocumentReturnSuccess,
   FinancialSummaryResponse,
+  GetWorkflowSummary200,
   HealthStatus,
   ListDocumentReturns200,
   ListPrivateDocumentAssignments200,
@@ -89,6 +90,8 @@ import type {
   TwoFactorUnavailable,
   UnreadMessageCount,
   VideoAuthorizationRevocation,
+  WorkItemAction,
+  WorkItemWorkflow,
   WorkspaceCaseDetails,
   WorkspaceCaseUpdate,
   WorkspaceCaseUpdateResult,
@@ -579,6 +582,237 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getReviseNativeWordCopyMutationOptions(options));
+    }
+
+export const getGetWorkflowSummaryUrl = (scope: 'workspace' | 'admin',) => {
+
+
+
+
+  return `/api/${scope}/workflow-summary`
+}
+
+export const getWorkflowSummary = async (scope: 'workspace' | 'admin', options?: Parameters<typeof customFetch>[1]): Promise<GetWorkflowSummary200> => {
+
+  return customFetch<GetWorkflowSummary200>(getGetWorkflowSummaryUrl(scope),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkflowSummaryQueryKey = (scope: 'workspace' | 'admin',) => {
+    return [
+    `/api/${scope}/workflow-summary`
+    ] as const;
+    }
+
+
+export const getGetWorkflowSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getWorkflowSummary>>, TError = ErrorType<void>>(scope: 'workspace' | 'admin', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkflowSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkflowSummaryQueryKey(scope);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkflowSummary>>> = ({ signal }) => getWorkflowSummary(scope, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: scope !== null && scope !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkflowSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkflowSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkflowSummary>>>
+export type GetWorkflowSummaryQueryError = ErrorType<void>
+
+
+
+export function useGetWorkflowSummary<TData = Awaited<ReturnType<typeof getWorkflowSummary>>, TError = ErrorType<void>>(
+ scope: 'workspace' | 'admin', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkflowSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkflowSummaryQueryOptions(scope,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWorkItemWorkflowUrl = (scope: 'workspace' | 'admin',
+    kind: 'task' | 'case',
+    id: number,) => {
+
+
+
+
+  return `/api/${scope}/work-items/${kind}/${id}/workflow`
+}
+
+export const getWorkItemWorkflow = async (scope: 'workspace' | 'admin',
+    kind: 'task' | 'case',
+    id: number, options?: Parameters<typeof customFetch>[1]): Promise<WorkItemWorkflow> => {
+
+  return customFetch<WorkItemWorkflow>(getGetWorkItemWorkflowUrl(scope,kind,id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkItemWorkflowQueryKey = (scope: 'workspace' | 'admin',
+    kind: 'task' | 'case',
+    id: number,) => {
+    return [
+    `/api/${scope}/work-items/${kind}/${id}/workflow`
+    ] as const;
+    }
+
+
+export const getGetWorkItemWorkflowQueryOptions = <TData = Awaited<ReturnType<typeof getWorkItemWorkflow>>, TError = ErrorType<void>>(scope: 'workspace' | 'admin',
+    kind: 'task' | 'case',
+    id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkItemWorkflow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkItemWorkflowQueryKey(scope,kind,id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkItemWorkflow>>> = ({ signal }) => getWorkItemWorkflow(scope,kind,id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: scope !== null && scope !== undefined && kind !== null && kind !== undefined && id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkItemWorkflow>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkItemWorkflowQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkItemWorkflow>>>
+export type GetWorkItemWorkflowQueryError = ErrorType<void>
+
+
+
+export function useGetWorkItemWorkflow<TData = Awaited<ReturnType<typeof getWorkItemWorkflow>>, TError = ErrorType<void>>(
+ scope: 'workspace' | 'admin',
+    kind: 'task' | 'case',
+    id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkItemWorkflow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkItemWorkflowQueryOptions(scope,kind,id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getActOnWorkItemWorkflowUrl = (scope: 'workspace' | 'admin',
+    kind: 'task' | 'case',
+    id: number,) => {
+
+
+
+
+  return `/api/${scope}/work-items/${kind}/${id}/workflow`
+}
+
+export const actOnWorkItemWorkflow = async (scope: 'workspace' | 'admin',
+    kind: 'task' | 'case',
+    id: number,
+    workItemAction: WorkItemAction, options?: Parameters<typeof customFetch>[1]): Promise<WorkItemWorkflow> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<WorkItemWorkflow>(getActOnWorkItemWorkflowUrl(scope,kind,id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workItemAction)
+  }
+);}
+
+
+
+
+
+export const getActOnWorkItemWorkflowMutationKey = () => ['actOnWorkItemWorkflow'] as const;
+
+export const getActOnWorkItemWorkflowMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnWorkItemWorkflow>>, TError,ActOnWorkItemWorkflowMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actOnWorkItemWorkflow>>, TError,ActOnWorkItemWorkflowMutationVariables, TContext> => {
+
+const mutationKey = getActOnWorkItemWorkflowMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actOnWorkItemWorkflow>>, ActOnWorkItemWorkflowMutationVariables> = (props) => {
+          const {scope,kind,id,data} = props ?? {};
+
+          return  actOnWorkItemWorkflow(scope,kind,id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActOnWorkItemWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof actOnWorkItemWorkflow>>>
+    export type ActOnWorkItemWorkflowMutationBody = BodyType<WorkItemAction>
+    export type ActOnWorkItemWorkflowMutationError = ErrorType<void>
+    export type ActOnWorkItemWorkflowMutationVariables = {scope: 'workspace' | 'admin';kind: 'task' | 'case';id: number;data: BodyType<WorkItemAction>}
+
+    export const useActOnWorkItemWorkflow = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnWorkItemWorkflow>>, TError,ActOnWorkItemWorkflowMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof actOnWorkItemWorkflow>>,
+        TError,
+        ActOnWorkItemWorkflowMutationVariables,
+        TContext
+      > => {
+      return useMutation(getActOnWorkItemWorkflowMutationOptions(options));
     }
 
 export const getListAdminTasksUrl = () => {

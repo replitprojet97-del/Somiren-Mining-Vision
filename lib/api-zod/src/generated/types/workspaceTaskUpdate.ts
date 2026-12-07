@@ -5,10 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { WorkspaceTaskUpdateStatus } from './workspaceTaskUpdateStatus';
+import type { WorkItemStatus } from './workItemStatus';
 
 export interface WorkspaceTaskUpdate {
-  status?: WorkspaceTaskUpdateStatus;
+  status?: WorkItemStatus;
   /**
      * @maxLength 2000
      * @nullable

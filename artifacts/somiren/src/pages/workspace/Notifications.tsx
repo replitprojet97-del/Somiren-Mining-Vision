@@ -6,6 +6,8 @@ import { formatDistanceToNow } from "date-fns";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeWorkspaceNotification } from "@/lib/workspace-notifications";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
+import { Link } from "wouter";
+import { safeNotificationPath } from "@/lib/workflow";
 
 export default function Notifications() {
   const { data: notifications, isLoading, isError, error, dataUpdatedAt } = useNotifications();
@@ -60,6 +62,7 @@ export default function Notifications() {
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 mb-2">{localized.body}</p>
+                  {safeNotificationPath(n.targetPath) && <Link href={safeNotificationPath(n.targetPath)!} className="block text-sm underline mb-2">{w("Ouvrir l’élément", "Open item")}</Link>}
                   {!n.isRead && (
                     <button
                       onClick={() => markRead.mutate(n.id)}

@@ -8,6 +8,7 @@ import {
 import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
+import { lockTaskContext, syncCaseProgress } from "../lib/workflowLocks";
 import { requireAdminAccess } from "./adminWorkspace";
 import { isConfidentialAdminRole } from "./privateMediaValidation";
 
@@ -43,20 +44,30 @@ router.post("/admin/tasks", async (req, res): Promise<void> => {
     return;
   }
   const current = res.locals.adminActor as Actor;
+  if (body.data.status !== undefined && body.data.status !== "pending") {
+    res.status(400).json({ error: "Une nouvelle tâche doit être acceptée avant de commencer." }); return;
+  }
   const result = await db.transaction(async tx => {
+    if (body.data.caseId) {
+      const [record] = await tx.select().from(casesTable).where(eq(casesTable.id, body.data.caseId)).for("update");
+      if (!record || record.assigneeId !== body.data.assigneeId) return { error: "Case must belong to the selected collaborator" };
+      if (["completed", "submitted"].includes(record.status)) return { error: "Rouvrez le dossier avant d’ajouter une tâche." };
+    }
     const [recipient] = await tx.select().from(collaboratorsTable)
       .where(eq(collaboratorsTable.id, body.data.assigneeId)).for("update").limit(1);
     if (!recipient?.isActive || recipient.role === "ADMIN") {
       return { error: "An active collaborator is required" };
     }
     if (body.data.caseId) {
-      const [record] = await tx.select({ id: casesTable.id }).from(casesTable)
+      const [record] = await tx.select({ id: casesTable.id, status: casesTable.status }).from(casesTable)
         .where(and(eq(casesTable.id, body.data.caseId), eq(casesTable.assigneeId, recipient.id))).for("share").limit(1);
       if (!record) return { error: "Case must belong to the selected collaborator" };
+      if (["completed", "submitted"].includes(record.status)) return { error: "Rouvrez le dossier avant d’ajouter une tâche." };
     }
     const [task] = await tx.insert(tasksTable).values({
-      ...body.data, title: body.data.title.trim(),
+      ...body.data, status: "pending", title: body.data.title.trim(),
     }).returning();
+    await syncCaseProgress(tx, [task.caseId]);
     if (taskPermissions.some(permission => !recipient.permissions.includes(permission))) {
       await tx.update(collaboratorsTable).set({
         permissions: [...new Set([...recipient.permissions, ...taskPermissions])], updatedAt: new Date(),
@@ -64,6 +75,7 @@ router.post("/admin/tasks", async (req, res): Promise<void> => {
     }
     await tx.insert(notificationsTable).values({
       collaboratorId: recipient.id, title: "Nouvelle tâche", body: task.title,
+      targetPath: `/espace-collaborateur/tasks?item=${task.id}`,
     });
     await tx.insert(activityLogsTable).values({
       collaboratorId: current.id, entityType: "task", entityId: task.id,
@@ -85,9 +97,13 @@ router.patch("/admin/tasks/:id", async (req, res): Promise<void> => {
   }
   const current = res.locals.adminActor as Actor;
   const result = await db.transaction(async tx => {
-    const [existing] = await tx.select().from(tasksTable)
-      .where(eq(tasksTable.id, id.data)).for("update").limit(1);
+    const { task: existing, parents, conflict } = await lockTaskContext(tx, id.data, body.data.caseId);
     if (!existing) return { error: "Task not found", status: 404 };
+    if (conflict) return { error: "L’attribution a changé. Actualisez la page.", status: 409 };
+    if (parents.some(parent => ["submitted", "completed"].includes(parent.status))) return { error: "Rouvrez le dossier avant de modifier ses tâches.", status: 409 };
+    if (body.data.status !== undefined && body.data.status !== existing.status) {
+      return { error: "Utilisez les actions de validation ou de demande de corrections.", status: 409 };
+    }
     const assigneeId = body.data.assigneeId ?? existing.assigneeId;
     const [recipient] = await tx.select().from(collaboratorsTable)
       .where(eq(collaboratorsTable.id, assigneeId)).for("update").limit(1);
@@ -96,14 +112,19 @@ router.patch("/admin/tasks/:id", async (req, res): Promise<void> => {
     }
     const caseId = body.data.caseId === undefined ? existing.caseId : body.data.caseId;
     if (caseId) {
-      const [record] = await tx.select({ id: casesTable.id }).from(casesTable)
+      const [record] = await tx.select({ id: casesTable.id, status: casesTable.status }).from(casesTable)
         .where(and(eq(casesTable.id, caseId), eq(casesTable.assigneeId, assigneeId))).for("share").limit(1);
       if (!record) return { error: "Case must belong to the selected collaborator", status: 400 };
+      if (["completed", "submitted"].includes(record.status) && (body.data.caseId !== undefined || assigneeId !== existing.assigneeId)) {
+        return { error: "Rouvrez le dossier avant de changer ses tâches.", status: 409 };
+      }
     }
     const [task] = await tx.update(tasksTable).set({
       ...body.data, ...(body.data.title === undefined ? {} : { title: body.data.title.trim() }),
+      ...(assigneeId !== existing.assigneeId ? { status: "pending", comment: null } : {}),
       updatedAt: new Date(),
     }).where(eq(tasksTable.id, existing.id)).returning();
+    await syncCaseProgress(tx, [existing.caseId, task.caseId]);
     if (taskPermissions.some(permission => !recipient.permissions.includes(permission))) {
       await tx.update(collaboratorsTable).set({
         permissions: [...new Set([...recipient.permissions, ...taskPermissions])], updatedAt: new Date(),
@@ -112,10 +133,11 @@ router.patch("/admin/tasks/:id", async (req, res): Promise<void> => {
     if (assigneeId !== existing.assigneeId) {
       await tx.insert(notificationsTable).values({
         collaboratorId: assigneeId, title: "Nouvelle tâche", body: task.title,
+        targetPath: `/espace-collaborateur/tasks?item=${task.id}`,
       });
     }
     await tx.insert(activityLogsTable).values({
-      collaboratorId: current.id, entityType: "task", entityId: task.id, action: "updated",
+      collaboratorId: current.id, entityType: "task", entityId: task.id, action: assigneeId !== existing.assigneeId ? "reassigned" : "updated",
       details: { fields: Object.keys(body.data), assigneeId },
     });
     return { task };
@@ -129,13 +151,17 @@ router.delete("/admin/tasks/:id", async (req, res): Promise<void> => {
   if (!id.success) { res.status(400).json({ error: "Invalid task id" }); return; }
   const current = res.locals.adminActor as Actor;
   const deleted = await db.transaction(async tx => {
+    const context = await lockTaskContext(tx, id.data);
+    if (context.conflict || context.parents.some(parent => ["completed", "submitted"].includes(parent.status))) return "locked";
     const [task] = await tx.delete(tasksTable).where(eq(tasksTable.id, id.data)).returning({ id: tasksTable.id });
     if (!task) return false;
+    await syncCaseProgress(tx, [context.task?.caseId]);
     await tx.insert(activityLogsTable).values({
       collaboratorId: current.id, entityType: "task", entityId: task.id, action: "deleted",
     });
     return true;
   });
+  if (deleted === "locked") { res.status(409).json({ error: "Rouvrez le dossier avant de supprimer une tâche liée." }); return; }
   if (!deleted) { res.status(404).json({ error: "Task not found" }); return; }
   res.json({ success: true });
 });

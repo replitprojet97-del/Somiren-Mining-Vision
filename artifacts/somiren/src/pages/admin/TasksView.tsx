@@ -2,14 +2,17 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { Plus, Save, X, Pencil, Trash2, RefreshCw } from "lucide-react";
 import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field } from "./shared";
 import { useAdminApi } from "./api";
+import { Link, useSearch } from "wouter";
+import WorkflowPanel from "@/components/workflow/WorkflowPanel";
 
-const STATUS: Record<string, string> = { todo: "À faire", in_progress: "En cours", blocked: "Bloquée", completed: "Terminée" };
 const pad = (n: number) => String(n).padStart(2, "0");
 const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const empty = { title: "", assigneeId: "", caseId: "", description: "", priority: "normal", dueAt: "", status: "todo" };
+const empty = { title: "", assigneeId: "", caseId: "", description: "", priority: "normal", dueAt: "" };
 
 export default function TasksView() {
   const api = useAdminApi();
+  const focusedId = new URLSearchParams(useSearch()).get("item");
+  const focusedCase = new URLSearchParams(useSearch()).get("case");
   const [tasks, setTasks] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [cases, setCases] = useState<any[]>([]);
@@ -31,20 +34,26 @@ export default function TasksView() {
       .finally(() => setLoading(false));
   }, [api]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { if (editing === null) load(); };
+    const timer = setInterval(refresh, 20_000);
+    window.addEventListener("focus", refresh);
+    return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [load, editing]);
 
   const recipients = useMemo(() => users.filter(u => u.isActive && u.role !== "ADMIN"), [users]);
   const caseChoices = useMemo(() => cases.filter(c => String(c.assigneeId) === form.assigneeId), [cases, form.assigneeId]);
 
   const startEdit = (t: any) => {
     setError(null); setSuccess(null); setEditing(t.id);
-    setForm({ title: t.title, assigneeId: String(t.assigneeId), caseId: t.caseId ? String(t.caseId) : "", description: t.description || "", priority: t.priority, dueAt: t.dueAt ? localDate(new Date(t.dueAt)) : "", status: t.status });
+    setForm({ title: t.title, assigneeId: String(t.assigneeId), caseId: t.caseId ? String(t.caseId) : "", description: t.description || "", priority: t.priority, dueAt: t.dueAt ? localDate(new Date(t.dueAt)) : "" });
   };
 
   const save = async () => {
     if (!loaded) return setError("Données indisponibles, actualisez.");
     if (!form.title.trim() || !form.assigneeId) return setError("Remplissez les champs obligatoires (*)");
     setError(null); setSuccess(null); setSaving(true);
-    const body = { title: form.title.trim(), assigneeId: Number(form.assigneeId), caseId: form.caseId ? Number(form.caseId) : null, description: form.description, priority: form.priority, status: form.status, dueAt: form.dueAt ? new Date(form.dueAt + "T00:00:00").toISOString() : null };
+    const body = { title: form.title.trim(), assigneeId: Number(form.assigneeId), caseId: form.caseId ? Number(form.caseId) : null, description: form.description, priority: form.priority, dueAt: form.dueAt ? new Date(form.dueAt + "T00:00:00").toISOString() : null };
     try {
       if (editing === "new") await api.post("/admin/tasks", body); else await api.patch(`/admin/tasks/${editing}`, body);
       setSuccess(editing === "new" ? "Tâche créée." : "Tâche mise à jour.");
@@ -68,6 +77,7 @@ export default function TasksView() {
   return (
     <div className="space-y-4">
       <Feedback error={error} success={success} />
+      {(focusedId || focusedCase) && <Link href="/admin?view=tasks" className="text-sm underline">Voir toutes les tâches</Link>}
       <SectionCard title="Tâches" action={<div className="flex gap-2"><GhostBtn icon={RefreshCw} onClick={load}>Actualiser</GhostBtn><PrimaryBtn icon={Plus} disabled={!loaded || loading || !recipients.length} onClick={() => { setError(null); setForm(empty); setEditing("new"); }}>Nouvelle tâche</PrimaryBtn></div>}>
         {editing !== null && (
           <div className="mb-6 p-4 bg-gray-50 rounded-md border space-y-4" style={{ borderColor: C.line }}>
@@ -85,9 +95,6 @@ export default function TasksView() {
               <Field label="Priorité"><Select value={form.priority} onChange={(e: any) => setForm(f => ({ ...f, priority: e.target.value }))}>
                 <option value="low">Basse</option><option value="normal">Normale</option><option value="high">Haute</option><option value="urgent">Urgente</option>
               </Select></Field>
-              <Field label="Statut"><Select value={form.status} onChange={(e: any) => setForm(f => ({ ...f, status: e.target.value }))}>
-                {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </Select></Field>
               <Field label="Échéance"><Input type="date" value={form.dueAt} onChange={(e: any) => setForm(f => ({ ...f, dueAt: e.target.value }))} /></Field>
               <Field label="Description" full><Textarea rows={3} value={form.description} onChange={(e: any) => setForm(f => ({ ...f, description: e.target.value }))} /></Field>
             </div>
@@ -99,7 +106,7 @@ export default function TasksView() {
         )}
         {loading && !tasks.length ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement...</p> : tasks.length === 0 ? (error ? null : <p className="text-sm" style={{ color: C.inkSoft }}>Aucune tâche.</p>) : (
           <div className="space-y-3">
-            {tasks.map(t => (
+            {tasks.filter(t => (!focusedId || String(t.id) === focusedId) && (!focusedCase || String(t.caseId) === focusedCase)).map(t => (
               <div key={t.id} className="p-4 rounded-md bg-white space-y-2" style={{ border: `1px solid ${C.line}` }}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -108,13 +115,13 @@ export default function TasksView() {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Pill tone={priorityTone(t.priority)}><PriorityLabel p={t.priority} /></Pill>
-                    <Pill tone={t.status === "completed" ? "basse" : t.status === "blocked" ? "haute" : "info"}>{STATUS[t.status] || t.status}</Pill>
                     <GhostBtn icon={Pencil} onClick={() => startEdit(t)}>Modifier</GhostBtn>
                     <GhostBtn icon={Trash2} tone="danger" onClick={() => setConfirmId(t.id)}>Supprimer</GhostBtn>
                   </div>
                 </div>
                 {t.description && <p className="text-[12.5px] whitespace-pre-wrap" style={{ color: C.ink }}>{t.description}</p>}
                 {t.comment && <p className="text-[12.5px] p-2 rounded-md" style={{ background: C.bg, color: C.ink }}>Commentaire : {t.comment}</p>}
+                <WorkflowPanel scope="admin" kind="task" id={t.id} onChanged={load} />
                 {confirmId === t.id && (
                   <div className="flex flex-wrap items-center gap-2 p-3 rounded-md" style={{ background: C.redBg }}>
                     <span className="text-sm" style={{ color: C.red }}>Supprimer définitivement cette tâche ?</span>

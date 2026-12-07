@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminTaskUpdatePriority } from './adminTaskUpdatePriority';
-import type { AdminTaskUpdateStatus } from './adminTaskUpdateStatus';
+import type { WorkItemStatus } from './workItemStatus';
 
 export interface AdminTaskUpdate {
   /**
@@ -24,7 +24,7 @@ export interface AdminTaskUpdate {
   /** @maxLength 5000 */
   description?: string;
   priority?: AdminTaskUpdatePriority;
-  status?: AdminTaskUpdateStatus;
+  status?: WorkItemStatus;
   /** @nullable */
   dueAt?: Date | null;
   /**

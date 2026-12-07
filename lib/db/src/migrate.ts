@@ -135,7 +135,7 @@ async function migrate() {
         description TEXT NOT NULL DEFAULT '',
         instructions TEXT,
         due_date TIMESTAMPTZ,
-        status TEXT NOT NULL DEFAULT 'active',
+        status TEXT NOT NULL DEFAULT 'pending',
         priority TEXT NOT NULL DEFAULT 'normal',
         progress INTEGER NOT NULL DEFAULT 0,
         notes TEXT,
@@ -150,13 +150,17 @@ async function migrate() {
         title TEXT NOT NULL,
         description TEXT NOT NULL DEFAULT '',
         comment TEXT,
-        status TEXT NOT NULL DEFAULT 'todo',
+        status TEXT NOT NULL DEFAULT 'pending',
         priority TEXT NOT NULL DEFAULT 'normal',
         due_at TIMESTAMPTZ,
         assignee_id INTEGER NOT NULL REFERENCES collaborators(id) ON DELETE RESTRICT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+
+      -- Only defaults change: existing task and case statuses are retained.
+      ALTER TABLE workspace_cases ALTER COLUMN status SET DEFAULT 'pending';
+      ALTER TABLE workspace_tasks ALTER COLUMN status SET DEFAULT 'pending';
 
       CREATE TABLE IF NOT EXISTS workspace_documents (
         id SERIAL PRIMARY KEY,
@@ -200,6 +204,8 @@ async function migrate() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+
+      ALTER TABLE workspace_notifications ADD COLUMN IF NOT EXISTS target_path TEXT;
 
       CREATE TABLE IF NOT EXISTS workspace_activity_logs (
         id SERIAL PRIMARY KEY,

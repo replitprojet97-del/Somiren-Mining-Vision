@@ -349,16 +349,34 @@ router.patch("/admin/roles/:id", requireAdminPermission("MANAGE_PERMISSIONS"), r
 
 const caseSchema = z.object({ reference: z.string().trim().min(1).max(100), title: z.string().trim().min(1).max(300), summary: z.string().trim().min(1).max(2000), description: z.string().max(10000).optional(), instructions: z.string().max(5000).optional(), dueDate: z.coerce.date().nullable().optional(), status: z.enum(["active", "waiting", "completed", "on_hold"]).optional(), priority: prioritySchema.optional(), progress: z.number().int().min(0).max(100).optional(), assigneeId: idSchema });
 router.get("/admin/cases", async (_req, res): Promise<void> => { const cases = await db.select({ case: casesTable, assignee: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email } }).from(casesTable).innerJoin(collaboratorsTable, eq(casesTable.assigneeId, collaboratorsTable.id)).orderBy(desc(casesTable.updatedAt)); res.json({ cases }); });
-router.post("/admin/cases", async (req, res): Promise<void> => {
+router.post("/admin/cases", requireConfidentialAdmin, async (req, res): Promise<void> => {
   const body = caseSchema.safeParse(req.body); if (!body.success) { res.status(400).json({ error: "Invalid case" }); return; }
-  const [assignee] = await db.select({ id: collaboratorsTable.id }).from(collaboratorsTable).where(and(eq(collaboratorsTable.id, body.data.assigneeId), eq(collaboratorsTable.isActive, true)));
+  const [assignee] = await db.select().from(collaboratorsTable).where(and(eq(collaboratorsTable.id, body.data.assigneeId), eq(collaboratorsTable.isActive, true)));
   if (!assignee) { res.status(400).json({ error: "Invalid active assignee" }); return; }
-  const [item] = await db.insert(casesTable).values(body.data).returning(); await addAdminActivity(actor(res), "case", item.id, "created"); res.status(201).json({ case: item });
+  const item = await db.transaction(async tx => {
+    const [item] = await tx.insert(casesTable).values({ ...body.data, status: "pending", progress: 0 }).returning();
+    const permissions = [...new Set([...assignee.permissions, "workspace:read", "VIEW_ASSIGNED_CASES", "MANAGE_ASSIGNED_CASES"])];
+    await tx.update(collaboratorsTable).set({ permissions, updatedAt: new Date() }).where(eq(collaboratorsTable.id, assignee.id));
+    await tx.insert(notificationsTable).values({ collaboratorId: assignee.id, title: "Nouveau dossier", body: item.title, targetPath: `/espace-collaborateur/cases?item=${item.id}` });
+    await tx.insert(activityLogsTable).values({ collaboratorId: actor(res).id, entityType: "case", entityId: item.id, action: "assigned" });
+    return item;
+  });
+  res.status(201).json({ case: item });
 });
-router.patch("/admin/cases/:id", async (req, res): Promise<void> => {
+router.patch("/admin/cases/:id", requireConfidentialAdmin, async (req, res): Promise<void> => {
   const id = validId(req.params.id); const body = caseSchema.partial().refine(v => Object.keys(v).length > 0).safeParse(req.body); if (!id.success || !body.success) { res.status(400).json({ error: "Invalid case update" }); return; }
   if (body.data.assigneeId) { const [a] = await db.select({ id: collaboratorsTable.id }).from(collaboratorsTable).where(and(eq(collaboratorsTable.id, body.data.assigneeId), eq(collaboratorsTable.isActive, true))); if (!a) { res.status(400).json({ error: "Invalid active assignee" }); return; } }
-  const [item] = await db.update(casesTable).set({ ...body.data, updatedAt: new Date() }).where(eq(casesTable.id, id.data)).returning(); if (!item) { res.status(404).json({ error: "Case not found" }); return; } await addAdminActivity(actor(res), "case", item.id, "updated"); res.json({ case: item });
+  const [existing] = await db.select().from(casesTable).where(eq(casesTable.id, id.data));
+  if (!existing) { res.status(404).json({ error: "Case not found" }); return; }
+  if ((body.data.status !== undefined && body.data.status !== existing.status) || body.data.progress !== undefined) {
+    res.status(409).json({ error: "Utilisez les actions du suivi pour valider le dossier." }); return;
+  }
+  if (body.data.assigneeId && body.data.assigneeId !== existing.assigneeId) {
+    res.status(409).json({ error: "Réattribuez les tâches liées avant de changer le responsable du dossier." }); return;
+  }
+  const { status: _status, progress: _progress, assigneeId: _assignee, ...metadata } = body.data;
+  const [item] = await db.update(casesTable).set({ ...metadata, updatedAt: new Date() }).where(eq(casesTable.id, id.data)).returning();
+  await addAdminActivity(actor(res), "case", item.id, "updated"); res.json({ case: item });
 });
 
 router.use(adminDocumentReturnsRouter(requireConfidentialAdmin));

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import { Home, Users, Folder, FileText, Briefcase, Calendar, Shield, Activity, Lock, Package, MessageSquare, Bell, Wallet, CheckSquare } from "lucide-react";
 import { Sidebar, Topbar } from "./layout";
 import { C } from "./shared";
@@ -40,7 +41,14 @@ export default function AdminShell({ profile, onLogout }: any) {
   const notifs = useAdminNotifications();
   const unread = (notifs.data || []).filter((n: any) => !n.isRead).length;
   const nav = NAV.map(n => n.id === "notifications" || n.id === "conversations" ? { ...n, badge: unread } : n);
-  const [active, setActive] = useState("dashboard");
+  const search = useSearch();
+  const [, setLocation] = useLocation();
+  const [active, setActiveState] = useState("dashboard");
+  useEffect(() => {
+    const view = new URLSearchParams(search).get("view") || "dashboard";
+    setActiveState(NAV.some(item => item.id === view) ? view : "dashboard");
+  }, [search]);
+  const setActive = (view: string) => { setActiveState(view); setLocation(`/admin?view=${view}`); };
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 

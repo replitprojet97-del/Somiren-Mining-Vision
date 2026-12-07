@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
+import { WorkflowOverview } from "@/components/workflow/WorkflowPanel";
+import { safeNotificationPath, workflowLabel, workflowState } from "@/lib/workflow";
 import {
   AlertCircle, Bell, BriefcaseBusiness, CalendarDays, CheckSquare, ChevronRight,
   ClipboardList, Download, FileText, Folder, Home, Lightbulb,
@@ -150,8 +152,8 @@ export default function Dashboard() {
   const pendingRequestCount = requests.filter((item: any) => item.status === "new").length;
   const unreadCount = notifications.filter((item: any) => !item.isRead).length;
   const visibleCases = cases.filter((item: any) => {
-    if (caseTab === "ACTIVE") return item.status?.toLowerCase() === "active";
-    if (caseTab === "WAITING") return item.status?.toLowerCase() === "waiting";
+    if (caseTab === "ACTIVE") return workflowState(item.status) === "in_progress";
+    if (caseTab === "WAITING") return ["pending", "clarification_requested", "revision_required", "submitted"].includes(workflowState(item.status));
     if (caseTab === "COMPLETED") return item.status?.toLowerCase() === "completed";
     return item.status?.toLowerCase() !== "completed" && ["high", "urgent"].includes(item.priority?.toLowerCase());
   }).slice(0, 3);
@@ -175,6 +177,7 @@ export default function Dashboard() {
 
   return (
     <div className="sr-content">
+      <WorkflowOverview onOpen={setLocation} />
       <section className="sr-welcome" aria-label={w("Profil collaborateur", "Collaborator profile")}>
         <img className="sr-mine-bg" src={imagePath("mine-banner-hd.jpg")} alt="" />
         <div className="sr-welcome-shade" />
@@ -227,8 +230,8 @@ export default function Dashboard() {
             <QueryMessage loading={casesQuery.isLoading} error={casesQuery.isError} errorMessage={queryErrorMessage(casesQuery.error)}>
               <div className="sr-tabs" role="group" aria-label={w("Filtrer mes dossiers", "Filter my cases")}>
                 {[
-                  { status: "ACTIVE", label: w("En cours", "In progress"), count: cases.filter((item: any) => item.status?.toLowerCase() === "active").length },
-                  { status: "WAITING", label: w("À traiter", "To review"), count: cases.filter((item: any) => item.status?.toLowerCase() === "waiting").length },
+                  { status: "ACTIVE", label: w("En cours", "In progress"), count: cases.filter((item: any) => workflowState(item.status) === "in_progress").length },
+                  { status: "WAITING", label: w("À traiter / À valider", "To act on / To validate"), count: cases.filter((item: any) => ["pending", "clarification_requested", "revision_required", "submitted"].includes(workflowState(item.status))).length },
                   { status: "COMPLETED", label: w("Terminés", "Completed"), count: cases.filter((item: any) => item.status?.toLowerCase() === "completed").length },
                   { status: "URGENT", label: w("Urgents", "Urgent"), count: cases.filter((item: any) => item.status?.toLowerCase() !== "completed" && ["high", "urgent"].includes(item.priority?.toLowerCase())).length },
                 ].map(tab => (
@@ -239,10 +242,10 @@ export default function Dashboard() {
               </div>
               {visibleCases.length
                 ? visibleCases.map((item: any) => (
-                  <button className="sr-document-row sr-case-row" type="button" key={item.id} onClick={() => go("cases")} aria-label={`${w("Consulter le dossier", "View case")} ${item.title}`} data-testid={`button-dashboard-case-${item.id}`}>
+                  <button className="sr-document-row sr-case-row" type="button" key={item.id} onClick={() => go(`cases?item=${item.id}`)} aria-label={`${w("Consulter le dossier", "View case")} ${item.title}`} data-testid={`button-dashboard-case-${item.id}`}>
                     <Folder aria-hidden="true" />
                     <span className="sr-row-copy"><b>{item.title}</b><small>{item.reference || statusLabel(item.status, lang)}</small></span>
-                    <span className="sr-tag sr-new">{statusLabel(item.status, lang)}</span>
+                    <span className="sr-tag sr-new">{workflowLabel(item.status, w)}</span>
                     <small className="sr-row-date">{item.updatedAt ? localDateTime(item.updatedAt, { day: "numeric", month: "short" }) : ""}</small>
                     <ChevronRight className="sr-row-chevron" aria-hidden="true" />
                   </button>
@@ -262,7 +265,7 @@ export default function Dashboard() {
                 {tasks.length === 0
                   ? <DashboardEmpty icon={CheckSquare} title={taskSummaryFallback ? w("Aucune tâche à échéance prochaine", "No tasks due soon") : w("Aucune tâche assignée", "No tasks assigned")} text={taskSummaryFallback ? w("Le résumé du tableau de bord ne signale pas de tâche proche.", "The dashboard summary shows no upcoming tasks.") : w("Les tâches qui vous sont attribuées apparaîtront ici.", "Tasks assigned to you will appear here.")} />
                   : <div className="sr-compact-list">{tasks.slice(0, 3).map((task: any) => (
-                    <button type="button" className="sr-compact-row" key={task.id} onClick={() => go("tasks")} data-testid={`button-dashboard-task-${task.id}`}>
+                    <button type="button" className="sr-compact-row" key={task.id} onClick={() => go(`tasks?item=${task.id}`)} data-testid={`button-dashboard-task-${task.id}`}>
                       <CheckSquare aria-hidden="true" /><span><b>{task.title}</b><small>{task.dueAt ? localDateTime(task.dueAt, { day: "numeric", month: "short" }) : w("Sans échéance", "No due date")}</small></span>
                     </button>
                   ))}</div>}
@@ -361,7 +364,7 @@ export default function Dashboard() {
                 : notifications.slice(0, 3).map((item: any, index: number) => {
                   const localized = localizeWorkspaceNotification({ title: item.title, body: item.body }, lang);
                   return (
-                    <button type="button" className="sr-notification" key={item.id} onClick={() => go("notifications")} data-testid={`button-dashboard-notification-${item.id}`}>
+                    <button type="button" className="sr-notification" key={item.id} onClick={() => setLocation(safeNotificationPath(item.targetPath) || "/espace-collaborateur/notifications")} data-testid={`button-dashboard-notification-${item.id}`}>
                       <span className={`sr-n-icon ${["cyan", "violet", "teal"][index % 3]}`}><Bell aria-hidden="true" /></span>
                       <span className="sr-notification-copy"><b>{localized.title || w("Notification", "Notification")}</b><small>{localized.body || w("Consultez le détail de cette notification.", "View notification details.")}</small><time>{localDateTime(item.createdAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time></span>
                       {!item.isRead && <i aria-label={w("Non lue", "Unread")} />}

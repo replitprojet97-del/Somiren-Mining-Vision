@@ -14,6 +14,7 @@ import { workspaceRoleLabel } from "@/lib/workspace-role";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/lib/api-error";
 import { localizeWorkspaceNotification } from "@/lib/workspace-notifications";
+import { safeNotificationPath } from "@/lib/workflow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 type NavItem = {
@@ -253,7 +254,7 @@ export function Topbar({ onOpenMobile, mobileOpen }: { onOpenMobile: () => void;
               : unread.length ? unread.slice(0, 3).map((item: any) => {
                   const copy = localizeWorkspaceNotification({ title: item.title, body: item.message || item.body }, lang);
                   return (
-                    <DropdownMenuItem key={item.id} className="sr-profile-action sr-notice-action" onSelect={() => { setNoticeOpen(false); setLocation("/espace-collaborateur/notifications"); }} data-testid={`menu-notification-${item.id}`}>
+                    <DropdownMenuItem key={item.id} className="sr-profile-action sr-notice-action" onSelect={() => { setNoticeOpen(false); setLocation(safeNotificationPath(item.targetPath) || "/espace-collaborateur/notifications"); }} data-testid={`menu-notification-${item.id}`}>
                       <Bell aria-hidden="true" />
                       <span className="sr-notice-copy">
                         <b>{copy.title || w("Notification", "Notification")}</b>

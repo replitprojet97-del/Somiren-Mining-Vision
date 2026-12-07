@@ -5,10 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { WorkspaceCaseUpdateStatus } from './workspaceCaseUpdateStatus';
+import type { WorkItemStatus } from './workItemStatus';
 
 export interface WorkspaceCaseUpdate {
-  status?: WorkspaceCaseUpdateStatus;
+  status?: WorkItemStatus;
   /**
      * @minimum 0
      * @maximum 100
