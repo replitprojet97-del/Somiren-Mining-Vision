@@ -26,3 +26,9 @@ All collaborators, including the executive assistant and strategic advisor, can 
 **Why:** The user corrected the proposed colleague-to-colleague messaging scope and explicitly approved default departmental messaging for all collaborators.
 
 **How to apply:** Treat messaging as a built-in collaborator capability, while preserving active-account, workspace access and conversation-ownership checks. Never interpret choosing a department as permission to read other collaborators’ threads.
+
+On receiving a task or case, the user must first be able to accept it or request more information. Acceptance automatically starts the work. On finishing, an explicit button confirms completion and notifies General Management through administration.
+
+**Why:** The user requested consistent, easy-to-understand actions across the collaborator and admin workspaces, specifically including the executive assistant and strategic advisor.
+
+**How to apply:** Keep acceptance, requests for clarification and completion distinct and recognizable on both task and case screens. Do not treat assignment alone as acceptance. Whether General Management must additionally validate completion requires clarification.
