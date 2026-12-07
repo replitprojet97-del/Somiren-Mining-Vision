@@ -33,6 +33,7 @@ export default function CommunicationsView() {
   const msgs = useAdminMessages(sel);
   const send = useAdminSendMessage(sel);
   const current = convs?.find((x: any) => x.conversation.id === sel);
+  const selectedCollaborator = users.find(user => String(user.id) === f.collaboratorId);
 
   useEffect(() => { api.get("/admin/collaborators").then(r => setUsers(r.collaborators || [])).catch(() => {}); }, [api]);
 
@@ -58,6 +59,7 @@ export default function CommunicationsView() {
                   {users.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
                 </Select>
               </Field>
+              {selectedCollaborator && !selectedCollaborator.isActive && <p className="text-xs sm:col-span-2 rounded-md px-3 py-2" style={{ color: C.amber, background: C.amberBg }}>Le message sera conservé pour ce compte suspendu et consultable après sa réactivation.</p>}
               <Field label="Sujet *"><Input maxLength={300} value={f.subject} onChange={(e: any) => setF(s => ({ ...s, subject: e.target.value }))} /></Field>
               <Field label="Envoyer au nom de">
                 <Select value={f.senderServiceId} onChange={(e: any) => setF(s => ({ ...s, senderServiceId: e.target.value }))} data-testid="select-new-service">
@@ -88,7 +90,8 @@ export default function CommunicationsView() {
                   className="block w-full border-b border-l-[3px] p-3.5 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px]" style={{ borderBottomColor: C.line, borderLeftColor: active ? C.accent : "transparent", background: active ? C.blueBg : undefined }}>
                   <p className="truncate text-sm font-semibold" style={{ color: C.ink }}>{x.conversation.subject}</p>
                    <p className="flex items-center gap-1.5 truncate text-xs" style={{ color: C.inkSoft }}>
-                     <span className="truncate">{x.collaborator?.fullName}{x.conversation.recipientName ? ` · À : ${x.conversation.recipientName}` : ""}</span>
+                      <span className="truncate">{x.collaborator?.fullName}{x.conversation.recipientName ? ` · À : ${x.conversation.recipientName}` : ""}</span>
+                      {x.collaborator?.isActive === false && <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium" style={{ background: C.redBg, color: C.red }}>Accès suspendu</span>}
                     {hasDraft && !active && <span className="ml-auto shrink-0 text-[10px] font-semibold uppercase tracking-wide" style={{ color: C.accent }}>Brouillon</span>}
                   </p>
                    {x.collaborator?.email && <p className="truncate text-[11px]" style={{ color: C.inkFaint }}>{x.collaborator.email}</p>}
@@ -106,7 +109,7 @@ export default function CommunicationsView() {
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold" style={{ color: C.ink }}>{current?.conversation.subject}</p>
-                  <p className="truncate text-xs" style={{ color: C.inkSoft }}>{current?.collaborator && <CollaboratorIdentity person={current.collaborator} />}</p>
+                  <p className="truncate text-xs" style={{ color: C.inkSoft }}>{current?.collaborator && <CollaboratorIdentity person={current.collaborator} showStatus />}</p>
                     {current?.conversation.recipientName && <p className="mt-0.5 flex items-center gap-1 text-xs font-medium" style={{ color: C.accent }}><Building2 size={11} aria-hidden /> Destinataire choisi : {current.conversation.recipientName}</p>}
                   </div>
                 </header>

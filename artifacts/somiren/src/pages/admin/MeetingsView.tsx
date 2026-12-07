@@ -65,6 +65,9 @@ export default function MeetingsView() {
       participantIds: f.participantIds.includes(id) ? f.participantIds.filter(x => x !== id) : [...f.participantIds, id]
     }));
   };
+  const hasSuspendedParticipant = users.some(user =>
+    form.participantIds.some(id => String(id) === String(user.id)) && !user.isActive
+  );
 
   return (
     <div className="space-y-4">
@@ -86,11 +89,12 @@ export default function MeetingsView() {
               <Field label="Participants *" full>
                 <div className="flex flex-wrap gap-2 mt-1">
                   {users.map(u => (
-                    <label key={u.id} className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-md cursor-pointer transition-colors" style={{ border: `1px solid ${C.line}`, color: C.inkSoft, background: form.participantIds.includes(u.id) ? C.blueBg : "white" }}>
-                      <input type="checkbox" checked={form.participantIds.includes(u.id)} onChange={() => toggleParticipant(u.id)} /> <span className="min-w-0">{collaboratorOptionLabel(u)}</span>
+                    <label key={u.id} className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-md cursor-pointer transition-colors" style={{ border: `1px solid ${C.line}`, color: C.inkSoft, background: form.participantIds.includes(String(u.id)) ? C.blueBg : "white" }}>
+                      <input type="checkbox" checked={form.participantIds.includes(String(u.id))} onChange={() => toggleParticipant(String(u.id))} /> <span className="min-w-0">{collaboratorOptionLabel(u)}</span>
                     </label>
                   ))}
                 </div>
+                {hasSuspendedParticipant && <p className="mt-2 rounded-md px-3 py-2 text-xs" style={{ color: C.amber, background: C.amberBg }}>Le compte suspendu recevra l’invitation, mais ne pourra consulter la réunion qu’après sa réactivation.</p>}
               </Field>
             </div>
             <div className="flex gap-2 justify-end mt-2">
@@ -119,7 +123,7 @@ export default function MeetingsView() {
                 )}
                 <p className="text-[12.5px] mt-1" style={{ color: C.inkSoft }}>
                   Participants : {participants.length ? participants.map(({ person }: { person: any }) => (
-                    <span key={person.id || person.email || person.fullName} className="mr-2 inline-flex"><CollaboratorIdentity person={person} /></span>
+                    <span key={person.id || person.email || person.fullName} className="mr-2 inline-flex"><CollaboratorIdentity person={person} showStatus /></span>
                   )) : "Aucun"}
                 </p>
               </div>

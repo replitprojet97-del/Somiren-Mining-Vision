@@ -49,7 +49,7 @@ router.post("/admin/document-management/documents/:id/dispatch", requireAdminAcc
     // Validate every target before creating the first assignment or task.
     for (const destination of body.recipients) {
       const recipient = recipients.find(r => r.id === destination.collaboratorId);
-      if (!recipient?.isActive || recipient.role === "ADMIN") return { error: "Chaque destinataire doit être un collaborateur actif.", status: 400 };
+      if (!recipient || recipient.role === "ADMIN") return { error: "Chaque destinataire doit être un compte collaborateur.", status: 400 };
       const task = destination.taskId ? tasks.find(t => t.id === destination.taskId) : undefined;
       if (destination.taskId && (!task || task.assigneeId !== recipient.id)) return { error: "La tâche choisie n’appartient pas au destinataire.", status: 400 };
       const caseId = destination.caseId ?? task?.caseId;

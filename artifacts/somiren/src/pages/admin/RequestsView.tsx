@@ -45,6 +45,8 @@ export default function RequestsView() {
     }
   };
 
+  const selectedAssignee = users.find(user => String(user.id) === form.assigneeId);
+
   return (
     <div className="space-y-4">
       <Feedback error={error} success={success} />
@@ -58,6 +60,7 @@ export default function RequestsView() {
                 <option value="">Sélectionner...</option>
                 {users.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
               </Select></Field>
+              {selectedAssignee && !selectedAssignee.isActive && <p className="text-xs sm:col-span-2 rounded-md px-3 py-2" style={{ color: C.amber, background: C.amberBg }}>Cette demande sera attribuée au compte suspendu et visible pour lui après sa réactivation.</p>}
               <Field label="Titre *"><Input value={form.title} onChange={(e:any)=>setForm(f=>({...f, title: e.target.value}))} /></Field>
               <Field label="Priorité"><Select value={form.priority} onChange={(e:any)=>setForm(f=>({...f, priority: e.target.value}))}>
                 <option value="low">Basse</option><option value="normal">Normale</option><option value="high">Haute</option><option value="urgent">Urgente</option>

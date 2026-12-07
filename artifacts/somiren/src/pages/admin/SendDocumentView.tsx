@@ -66,6 +66,7 @@ export default function SendDocumentView() {
               {users.map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
             </Select>
           </Field>
+          {users.some(user => String(user.id) === form.collaboratorId && !user.isActive) && <p className="text-xs sm:col-span-2 rounded-md px-3 py-2" style={{ color: C.amber, background: C.amberBg }}>Ce compte suspendu recevra l’assignation, mais ne pourra consulter le document qu’après sa réactivation.</p>}
           <Field label="Dossier associé (facultatif)">
             <Select value={form.caseId} onChange={(e: any) => setForm(f => ({ ...f, caseId: e.target.value }))} disabled={!form.collaboratorId}>
               <option value="">Aucun dossier</option>

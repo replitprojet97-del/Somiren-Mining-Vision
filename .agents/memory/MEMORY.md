@@ -5,7 +5,7 @@
 - [Render verification and publishing](render-verification.md) — duplicate API services can mislead; verify domain ownership and live API routing before acting. GitHub pushes can auto-deploy.
 - [Orval generation compatibility](orval-generation-compatibility.md) — the generator's default Zod version can conflict with this workspace's dependencies; worker bundles need ESM output.
 - [Supabase private storage REST](supabase-private-storage-rest.md) — signed upload and file-info payloads differ from legacy SDK assumptions; verify against the live REST response.
-- [Collaborator workflow requirements](collaborator-workflow-rules.md) — default messaging to departments, not peers; processing is not file transmission; arrears open the details modal directly.
+- [Collaborator workflow requirements](collaborator-workflow-rules.md) — collaborators message departments, not peers; suspended accounts can receive all admin work but cannot access it before reactivation.
 - [ExcelJS compatibility](exceljs-buffer-typing.md) — preserve narrow Buffer casts and verify streamed exports before changing the archive engine.
 - [Development-only testing](development-only-testing.md) — use isolated development credentials; never touch production without explicit validation.
 - [Document references](document-reference-policy.md) — supplied files guide institutional document styling, not template business data or live records.

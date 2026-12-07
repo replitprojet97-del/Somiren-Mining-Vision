@@ -30,11 +30,14 @@ test("document dispatch is atomic, private, version-checked and idempotent", {
     assert.equal(migration.status, 0, migration.stderr);
     const tokens = new Map<number, string>();
     for (const [id, role, permissions, active] of [
-      [3201, "ADMIN", ["workspace:read", "MANAGE_USERS", "MANAGE_PERMISSIONS"], true],
+      [3201, "ADMIN", ["workspace:read", "MANAGE_USERS", "MANAGE_PERMISSIONS", "USE_INTERNAL_MESSAGING"], true],
       [3202, "COLLABORATOR", ["workspace:read"], true],
       [3203, "COLLABORATOR", ["workspace:read"], true],
       [3204, "COLLABORATOR", ["workspace:read", "MANAGE_USERS"], true],
-      [3205, "COLLABORATOR", ["workspace:read"], false],
+      [3205, "COLLABORATOR", [
+        "workspace:read", "USE_INTERNAL_MESSAGING", "VIEW_ASSIGNED_DOCUMENTS", "VIEW_ASSIGNED_CASES",
+        "VIEW_ASSIGNED_TASKS", "VIEW_EXECUTIVE_REQUESTS", "PARTICIPATE_IN_MEETINGS", "CAN_USE_VIDEO_CONFERENCE",
+      ], false],
     ] as const) {
       await pool.query("INSERT INTO collaborators(id,email,full_name,role,permissions,is_active) VALUES($1,$2,$3,$4,$5,$6)",
         [id, `document-${id}@example.test`, `Test ${id}`, role, JSON.stringify(permissions), active]);
@@ -64,7 +67,7 @@ test("document dispatch is atomic, private, version-checked and idempotent", {
       return { status: r.status, data: await r.json() as Record<string, any> };
     };
     const endpoint = "/admin/document-management/documents/3201/dispatch";
-    const input = { requestId: randomUUID(), expectedAssetId: null, instruction: "Review this test document", recipients: [{ collaboratorId: 3202 }, { collaboratorId: 3203 }], newTask: { title: "Review", priority: "high", dueAt: null } };
+    const input = { requestId: randomUUID(), expectedAssetId: null, instruction: "Review this test document", recipients: [{ collaboratorId: 3202 }, { collaboratorId: 3203 }, { collaboratorId: 3205 }], newTask: { title: "Review", priority: "high", dueAt: null } };
     assert.equal((await call(null, endpoint, input)).status, 401);
     assert.equal((await call(3202, endpoint, input)).status, 403);
     assert.equal((await call(3204, endpoint, input)).status, 403);
@@ -74,20 +77,51 @@ test("document dispatch is atomic, private, version-checked and idempotent", {
     assert.equal((await call(3204, "/admin/collaborators")).status, 200);
     assert.equal((await call(3204, "/admin/roles")).status, 200);
     assert.equal((await call(3201, endpoint, { ...input, expectedAssetId: randomUUID() })).status, 409);
-    assert.equal((await call(3201, endpoint, { ...input, recipients: [{ collaboratorId: 3202 }, { collaboratorId: 3205 }] })).status, 400);
+    assert.equal((await call(3201, endpoint, { ...input, recipients: [{ collaboratorId: 3202 }, { collaboratorId: 3201 }] })).status, 400);
     assert.equal((await pool.query("SELECT count(*)::int AS n FROM workspace_document_assignments")).rows[0].n, 0);
     assert.equal((await call(3201, endpoint, { ...input, recipients: [{ collaboratorId: 3202, caseId: 3202 }] })).status, 409);
     assert.equal((await call(3201, endpoint, { ...input, newTask: undefined, recipients: [{ collaboratorId: 3202, taskId: 3202 }] })).status, 400);
+    const queuedCase = await call(3201, "/admin/cases", {
+      reference: "TEST-QUEUED", title: "Prepared case", summary: "Visible after reactivation", assigneeId: 3205,
+    });
+    assert.equal(queuedCase.status, 201, JSON.stringify(queuedCase.data));
+    const queuedTask = await call(3201, "/admin/tasks", {
+      assigneeId: 3205, caseId: queuedCase.data.case.id, title: "Prepared task", description: "Visible after reactivation",
+    });
+    assert.equal(queuedTask.status, 201, JSON.stringify(queuedTask.data));
+    const simpleAssignment = await call(3201, "/admin/document-assignments", {
+      collaboratorId: 3205, title: "Prepared while suspended", manualContent: "Visible after reactivation",
+    });
+    assert.equal(simpleAssignment.status, 201, JSON.stringify(simpleAssignment.data));
+    const request = await call(3201, "/admin/requests", { assigneeId: 3205, title: "Prepared request" });
+    assert.equal(request.status, 201, JSON.stringify(request.data));
+    const blockedConversationAccess = await call(3205, "/workspace/conversations");
+    assert.equal(blockedConversationAccess.status, 401, "Suspended recipients must not access messages");
+    const conversation = await call(3201, "/admin/conversations", {
+      collaboratorId: 3205, subject: "Prepared message", initialMessage: "Visible after reactivation",
+    });
+    assert.equal(conversation.status, 201, JSON.stringify(conversation.data));
+    const future = new Date(Date.now() + 60 * 60 * 1000);
+    const meeting = await call(3201, "/admin/meetings", {
+      title: "Prepared meeting", startsAt: future.toISOString(), participantIds: [3205], authorizeVideoParticipants: true,
+    });
+    assert.equal(meeting.status, 201, JSON.stringify(meeting.data));
+    const videoAuthorization = await call(3201, "/admin/video-authorizations", {
+      meetingTitle: "Prepared video call", meetingUrl: "https://example.test/meeting",
+      startsAt: future.toISOString(), expiresAt: new Date(future.getTime() + 60 * 60 * 1000).toISOString(),
+      collaboratorIds: [3205],
+    });
+    assert.equal(videoAuthorization.status, 201, JSON.stringify(videoAuthorization.data));
     const [first, retry] = await Promise.all([call(3201, endpoint, input), call(3201, endpoint, input)]);
     assert.equal(first.status, 200, JSON.stringify(first.data));
     assert.equal(retry.status, 200, JSON.stringify(retry.data));
     assert.deepEqual(first.data, retry.data);
-    assert.equal(first.data.deliveries.length, 2);
-    assert.equal((await pool.query("SELECT count(*)::int AS n FROM workspace_document_assignments")).rows[0].n, 2);
-    assert.equal((await pool.query("SELECT count(*)::int AS n FROM workspace_notifications")).rows[0].n, 2);
+    assert.equal(first.data.deliveries.length, 3);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM workspace_document_assignments")).rows[0].n, 4);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM workspace_notifications")).rows[0].n, 10);
     const taskIds = first.data.deliveries.map((d: any) => d.taskId);
     const created = await pool.query("SELECT assignee_id,status FROM workspace_tasks WHERE id = ANY($1::int[]) ORDER BY assignee_id", [taskIds]);
-    assert.deepEqual(created.rows, [{ assignee_id: 3202, status: "pending" }, { assignee_id: 3203, status: "pending" }]);
+    assert.deepEqual(created.rows, [{ assignee_id: 3202, status: "pending" }, { assignee_id: 3203, status: "pending" }, { assignee_id: 3205, status: "pending" }]);
     assert.equal((await call(3201, endpoint, { ...input, instruction: "Changed" })).status, 409);
     assert.equal((await pool.query("SELECT manual_content,case_id,task_id FROM workspace_documents WHERE id=3201")).rows[0].manual_content, "Approved source text");
     const received = await call(3202, "/workspace/documents/received");
@@ -95,6 +129,18 @@ test("document dispatch is atomic, private, version-checked and idempotent", {
     const receivedText = JSON.stringify(received.data);
     assert.ok(receivedText.includes("TEST DOCUMENT"));
     assert.ok(!receivedText.includes(`"collaboratorId":3203`), "Recipients must not see another person's attribution");
+    assert.equal((await call(3205, "/workspace/documents/received")).status, 401, "Suspended recipients must not access assigned documents");
+    await pool.query("UPDATE collaborators SET is_active=true WHERE id=3205");
+    const restoredToken = randomBytes(32).toString("hex");
+    tokens.set(3205, restoredToken);
+    await pool.query("INSERT INTO collaborator_sessions(collaborator_id,token_hash,expires_at) VALUES(3205,$1,NOW()+INTERVAL '1 hour')",
+      [createHash("sha256").update(restoredToken).digest("hex")]);
+    const restoredDocuments = await call(3205, "/workspace/documents/received");
+    assert.equal(restoredDocuments.status, 200);
+    assert.ok(JSON.stringify(restoredDocuments.data).includes("TEST DOCUMENT"), "Reactivated recipients must see their queued documents");
+    const restoredConversations = await call(3205, "/workspace/conversations");
+    assert.equal(restoredConversations.status, 200);
+    assert.ok(JSON.stringify(restoredConversations.data).includes("Prepared message"), "Reactivated recipients must see queued messages");
     // Linking a document must not silently turn a read-only task into an editable one.
     await pool.query("UPDATE collaborators SET permissions='[\"workspace:read\"]'::jsonb WHERE id=3202");
     const linked = await call(3201, endpoint, { requestId: randomUUID(), expectedAssetId: null, instruction: "", recipients: [{ collaboratorId: 3202, taskId: 3201 }] });

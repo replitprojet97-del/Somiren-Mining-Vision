@@ -457,8 +457,8 @@ router.post("/admin/document-assignments", requireConfidentialAdmin, async (req,
   const current = actor(res);
   const result = await db.transaction(async tx => {
     const [collaborator] = await tx.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
-      .where(and(eq(collaboratorsTable.id, body.data.collaboratorId), eq(collaboratorsTable.isActive, true))).limit(1);
-    if (!collaborator) return { error: "Collaborator must be active" };
+      .where(eq(collaboratorsTable.id, body.data.collaboratorId)).limit(1);
+    if (!collaborator) return { error: "Collaborator not found" };
     if (body.data.caseId) {
       const [workspaceCase] = await tx.select({ id: casesTable.id }).from(casesTable)
         .where(and(eq(casesTable.id, body.data.caseId), eq(casesTable.assigneeId, body.data.collaboratorId))).limit(1);
@@ -511,13 +511,13 @@ router.get("/admin/document-assignments/:id/file", requireConfidentialAdmin, asy
 
 const requestSchema = z.object({ assigneeId: idSchema, title: z.string().trim().min(1).max(300), description: z.string().max(5000).optional(), priority: prioritySchema.optional(), dueAt: z.coerce.date().nullable().optional(), status: z.enum(["new", "accepted", "in_progress", "submitted", "validated", "revision_required", "completed"]).optional() });
 router.get("/admin/requests", async (_req, res): Promise<void> => { res.json({ requests: await db.select({ request: executiveRequestsTable, assignee: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email } }).from(executiveRequestsTable).innerJoin(collaboratorsTable, eq(executiveRequestsTable.assigneeId, collaboratorsTable.id)).orderBy(desc(executiveRequestsTable.updatedAt)) }); });
-async function isActiveCollaborator(id: number): Promise<boolean> {
+async function collaboratorExists(id: number): Promise<boolean> {
   const [person] = await db.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
-    .where(and(eq(collaboratorsTable.id, id), eq(collaboratorsTable.isActive, true))).limit(1);
+    .where(eq(collaboratorsTable.id, id)).limit(1);
   return Boolean(person);
 }
-router.post("/admin/requests", async (req, res): Promise<void> => { const body = requestSchema.safeParse(req.body); if (!body.success) { res.status(400).json({ error: "Invalid request" }); return; } if (!await isActiveCollaborator(body.data.assigneeId)) { res.status(400).json({ error: "Invalid active assignee" }); return; } const [item] = await db.insert(executiveRequestsTable).values(body.data).returning(); await db.insert(notificationsTable).values({ collaboratorId: item.assigneeId, title: "New request", body: `A request has been assigned: ${item.title}` }); await addAdminActivity(actor(res), "executive_request", item.id, "created"); res.status(201).json({ request: item }); });
-router.patch("/admin/requests/:id", async (req, res): Promise<void> => { const id = validId(req.params.id), body = requestSchema.partial().refine(v => Object.keys(v).length > 0).safeParse(req.body); if (!id.success || !body.success) { res.status(400).json({ error: "Invalid request update" }); return; } if (body.data.assigneeId && !await isActiveCollaborator(body.data.assigneeId)) { res.status(400).json({ error: "Invalid active assignee" }); return; } const [item] = await db.update(executiveRequestsTable).set({ ...body.data, updatedAt: new Date() }).where(eq(executiveRequestsTable.id, id.data)).returning(); if (!item) { res.status(404).json({ error: "Request not found" }); return; } await addAdminActivity(actor(res), "executive_request", item.id, "updated"); res.json({ request: item }); });
+router.post("/admin/requests", async (req, res): Promise<void> => { const body = requestSchema.safeParse(req.body); if (!body.success) { res.status(400).json({ error: "Invalid request" }); return; } if (!await collaboratorExists(body.data.assigneeId)) { res.status(400).json({ error: "Invalid assignee" }); return; } const [item] = await db.insert(executiveRequestsTable).values(body.data).returning(); await db.insert(notificationsTable).values({ collaboratorId: item.assigneeId, title: "New request", body: `A request has been assigned: ${item.title}` }); await addAdminActivity(actor(res), "executive_request", item.id, "created"); res.status(201).json({ request: item }); });
+router.patch("/admin/requests/:id", async (req, res): Promise<void> => { const id = validId(req.params.id), body = requestSchema.partial().refine(v => Object.keys(v).length > 0).safeParse(req.body); if (!id.success || !body.success) { res.status(400).json({ error: "Invalid request update" }); return; } if (body.data.assigneeId && !await collaboratorExists(body.data.assigneeId)) { res.status(400).json({ error: "Invalid assignee" }); return; } const [item] = await db.update(executiveRequestsTable).set({ ...body.data, updatedAt: new Date() }).where(eq(executiveRequestsTable.id, id.data)).returning(); if (!item) { res.status(404).json({ error: "Request not found" }); return; } await addAdminActivity(actor(res), "executive_request", item.id, "updated"); res.json({ request: item }); });
 
 const meetingSchema = z.object({ title: z.string().trim().min(1).max(300), description: z.string().max(5000).optional(), startsAt: z.coerce.date(), endsAt: z.coerce.date().nullable().optional(), meetingUrl: z.string().url().max(2000).optional(), participantIds: z.array(idSchema).min(1).max(100).transform(v => [...new Set(v)]) });
 router.get("/admin/meetings", requireConfidentialAdmin, async (_req, res): Promise<void> => { const rows = await db.select({ meeting: meetingsTable, participant: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email }, video: { fileName: privateUploadsTable.fileName, contentType: privateUploadsTable.contentType } }).from(meetingsTable).leftJoin(meetingParticipantsTable, eq(meetingsTable.id, meetingParticipantsTable.meetingId)).leftJoin(collaboratorsTable, eq(meetingParticipantsTable.collaboratorId, collaboratorsTable.id)).leftJoin(privateUploadsTable, eq(meetingsTable.videoAssetId, privateUploadsTable.id)).orderBy(desc(meetingsTable.startsAt)); const grouped = new Map<number, any>(); for (const row of rows) { const value = grouped.get(row.meeting.id) ?? { ...row.meeting, videoFileName: row.video?.fileName ?? null, videoContentType: row.video?.contentType ?? null, participants: [] }; if (row.participant) value.participants.push(row.participant); grouped.set(row.meeting.id, value); } res.json({ meetings: [...grouped.values()] }); });
@@ -529,9 +529,9 @@ router.post("/admin/meetings", requireConfidentialAdmin, async (req, res): Promi
   const current = actor(res);
   const created = await db.transaction(async tx => {
     const people = await tx.select().from(collaboratorsTable)
-      .where(and(inArray(collaboratorsTable.id, body.data.participantIds), eq(collaboratorsTable.isActive, true)))
+      .where(inArray(collaboratorsTable.id, body.data.participantIds))
       .orderBy(asc(collaboratorsTable.id)).for("update");
-    if (people.length !== body.data.participantIds.length) return { error: "All participants must be active collaborators" };
+    if (people.length !== body.data.participantIds.length) return { error: "All participants must be existing collaborators" };
     let videoAsset: Awaited<ReturnType<typeof consumeUpload>>;
     if (body.data.videoAssetId) {
       videoAsset = await consumeUpload(tx, body.data.videoAssetId, current.id, "video", "meeting-video");
@@ -602,12 +602,11 @@ router.post("/admin/video-authorizations", requireConfidentialAdmin, async (req,
   const result = await db.transaction(async tx => {
     const people = await tx.select().from(collaboratorsTable).where(and(
       inArray(collaboratorsTable.id, body.data.collaboratorIds),
-      eq(collaboratorsTable.isActive, true),
       ne(collaboratorsTable.role, "ADMIN"),
       ne(collaboratorsTable.email, BOOTSTRAP_ADMIN_EMAIL),
     )).for("update");
     if (people.length !== body.data.collaboratorIds.length) {
-      return { error: "All participants must be active non-administrator collaborators" };
+      return { error: "All participants must be existing non-administrator collaborators" };
     }
 
     const authorizations = await tx.insert(videoAuthorizationsTable).values(people.map(person => ({
@@ -708,7 +707,7 @@ const threadMessageSchema = z.object({
 router.get("/admin/conversations", requireConfidentialAdmin, requireAdminPermission("USE_INTERNAL_MESSAGING"), async (_req, res): Promise<void> => {
   const rows = await db.select({
     conversation: conversationsTable,
-    collaborator: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email },
+    collaborator: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email, isActive: collaboratorsTable.isActive },
   }).from(conversationsTable).innerJoin(collaboratorsTable, eq(conversationsTable.collaboratorId, collaboratorsTable.id))
     .orderBy(desc(conversationsTable.updatedAt));
   res.json({ conversations: rows });
@@ -720,8 +719,8 @@ router.post("/admin/conversations", requireConfidentialAdmin, requireAdminPermis
   if (!serviceIdentity) { res.status(400).json({ error: "Sender service must exist and be active" }); return; }
   const current = actor(res);
   const [recipient] = await db.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
-    .where(and(eq(collaboratorsTable.id, body.data.collaboratorId), eq(collaboratorsTable.isActive, true))).limit(1);
-  if (!recipient) { res.status(400).json({ error: "Collaborator must be active" }); return; }
+    .where(eq(collaboratorsTable.id, body.data.collaboratorId)).limit(1);
+  if (!recipient) { res.status(400).json({ error: "Collaborator not found" }); return; }
   const conversation = await db.transaction(async tx => {
     const [created] = await tx.insert(conversationsTable).values({
       subject: body.data.subject, collaboratorId: body.data.collaboratorId,
@@ -816,7 +815,7 @@ router.patch("/admin/notifications/read-all", async (_req, res): Promise<void> =
 router.get("/conversations", requireAdminAccess as any, requireConfidentialAdmin, requireAdminPermission("USE_INTERNAL_MESSAGING"), async (_req, res): Promise<void> => {
   const rows = await db.select({
     conversation: conversationsTable,
-    collaborator: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email },
+    collaborator: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email, isActive: collaboratorsTable.isActive },
   }).from(conversationsTable).innerJoin(collaboratorsTable, eq(conversationsTable.collaboratorId, collaboratorsTable.id))
     .orderBy(desc(conversationsTable.updatedAt));
   res.json({ conversations: rows });
@@ -826,8 +825,8 @@ router.post("/conversations", requireAdminAccess as any, requireConfidentialAdmi
   if (!body.success) { res.status(400).json({ error: "Invalid conversation" }); return; }
   const current = actor(res);
   const [recipient] = await db.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
-    .where(and(eq(collaboratorsTable.id, body.data.collaboratorId), eq(collaboratorsTable.isActive, true))).limit(1);
-  if (!recipient) { res.status(400).json({ error: "Collaborator must be active" }); return; }
+    .where(eq(collaboratorsTable.id, body.data.collaboratorId)).limit(1);
+  if (!recipient) { res.status(400).json({ error: "Collaborator not found" }); return; }
   const conversation = await db.transaction(async tx => {
     const [created] = await tx.insert(conversationsTable).values({ subject: body.data.subject, collaboratorId: body.data.collaboratorId }).returning();
     if (body.data.initialMessage) await tx.insert(messagesTable).values({ conversationId: created.id, senderId: current.id, body: body.data.initialMessage });

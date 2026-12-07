@@ -69,7 +69,7 @@ export default function DocumentDispatchDialog({ document, onClose, onSent }: {
           }
         }
         if (!active) { if (url) URL.revokeObjectURL(url); return; }
-        setPeople(p.collaborators.filter((person: Person) => person.isActive && person.role !== "ADMIN"));
+        setPeople(p.collaborators.filter((person: Person) => person.role !== "ADMIN"));
         setCases(c.cases.map((item: Work | { case: Work }) => "case" in item ? item.case : item));
         setTasks(t.tasks); setPreview(rendered);
       } catch (e) { if (active) setError(failure(e)); }
@@ -126,8 +126,9 @@ export default function DocumentDispatchDialog({ document, onClose, onSent }: {
           </div>}
           {step === 1 && <div className="space-y-5">
             <fieldset><legend className="mb-2 font-semibold">Destinataires — {recipients.length}/20</legend>
-              {!people.length && <p>Aucun collaborateur actif ne peut recevoir ce document.</p>}
-              <div className="max-h-44 space-y-1 overflow-auto rounded-md border p-2">{people.map(p => <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded p-2 hover:bg-slate-50"><input type="checkbox" checked={selected.includes(p.id)} disabled={!selected.includes(p.id) && selected.length >= 20} onChange={() => change(() => { setSelected(ids => ids.includes(p.id) ? ids.filter(id => id !== p.id) : [...ids, p.id]); setCaseId(""); setTaskId(""); if (mode === "link") setMode("create"); })} /><CollaboratorIdentity person={p} /></label>)}</div>
+              {!people.length && <p>Aucun collaborateur ne peut recevoir ce document.</p>}
+              <div className="max-h-44 space-y-1 overflow-auto rounded-md border p-2">{people.map(p => <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded p-2 hover:bg-slate-50"><input type="checkbox" checked={selected.includes(p.id)} disabled={!selected.includes(p.id) && selected.length >= 20} onChange={() => change(() => { setSelected(ids => ids.includes(p.id) ? ids.filter(id => id !== p.id) : [...ids, p.id]); setCaseId(""); setTaskId(""); if (mode === "link") setMode("create"); })} /><CollaboratorIdentity person={p} showStatus /></label>)}</div>
+              {recipients.some(person => !person.isActive) && <p className="mt-2 rounded-md px-3 py-2 text-sm" style={{ color: C.amber, background: C.amberBg }}>Un compte suspendu recevra le document et la tâche, mais ne pourra les consulter qu’après sa réactivation.</p>}
             </fieldset>
             <Field label="Consignes au destinataire"><Textarea rows={3} maxLength={5000} value={instruction} onChange={e => change(() => setInstruction(e.target.value))} /></Field>
             <Field label="Travail associé"><Select value={mode} onChange={e => change(() => { setMode(e.target.value); setTaskId(""); })}><option value="create">Créer une tâche pour chaque destinataire</option>{selected.length === 1 && <option value="link">Associer une tâche existante</option>}<option value="none">Transmettre le document sans tâche</option></Select></Field>
@@ -141,7 +142,7 @@ export default function DocumentDispatchDialog({ document, onClose, onSent }: {
             {selected.length > 1 && mode === "create" && <p className="text-sm" style={{ color: C.inkSoft }}>Une tâche indépendante sera créée pour chacun des destinataires, sans dossier commun.</p>}
           </div>}
           {step === 2 && <section className="space-y-4 rounded-lg border p-4 text-sm">
-            <h3 className="font-semibold">Le document vérifié sera envoyé à :</h3><ul className="space-y-1">{recipients.map(p => <li key={p.id}><CollaboratorIdentity person={p} /></li>)}</ul>
+            <h3 className="font-semibold">Le document vérifié sera envoyé à :</h3><ul className="space-y-1">{recipients.map(p => <li key={p.id}><CollaboratorIdentity person={p} showStatus /></li>)}</ul>
             <p>{mode === "create" ? `Tâche créée pour chaque destinataire : ${taskTitle}` : mode === "link" ? `Tâche associée : ${tasks.find(t => t.id === Number(taskId))?.title}` : "Aucune tâche créée."}</p>
             {instruction && <p className="whitespace-pre-wrap">{instruction}</p>}
             <p style={{ color: C.inkSoft }}>Le modèle source ne sera pas modifié. Chaque destinataire recevra sa propre attribution et une notification.</p>

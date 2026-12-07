@@ -45,8 +45,8 @@ Keep private message drafts, including audio blobs, volatile and scoped to the a
 
 **How to apply:** Preserve drafts between internal pages and conversation switches; destroy the whole draft store on sign-out or account change. Verify both navigation retention and a sign-out/sign-in boundary whenever draft persistence evolves.
 
-A suspended collaborator remains assignable to new cases and tasks, but cannot access or act on them until reactivated. Deleting an account must not silently erase assigned work, documents, financial data, messages or activity history.
+A suspended collaborator remains eligible for all administration-originated assignments and communications, including cases, tasks, documents, requests, messages, meeting invitations and video authorizations. The records and notifications are retained while the collaborator cannot sign in, view, download or act on them; reactivation restores access to the queued work. Deleting an account must not silently erase assigned work, documents, financial data, messages or activity history.
 
-**Why:** The user explicitly needs administrators to prepare work for a blocked account before restoring access and requested removal of created accounts. Existing business records must remain intact when an account is removed.
+**Why:** The user clarified that administrators must be able to prepare and send everything to a blocked account before restoring access. Existing business records must remain intact when an account is removed.
 
-**How to apply:** Keep suspension separate from the ability to assign cases/tasks. Offer permanent deletion only to non-protected collaborator accounts, and reject it with clear linked-record categories whenever operational history exists; do not cascade-delete business records.
+**How to apply:** Do not use account-active status to filter or reject administration-side recipients. Keep authentication and collaborator-side read, download and action routes restricted to active accounts, so queued items become available only after reactivation. Offer permanent deletion only to non-protected collaborator accounts, and reject it with clear linked-record categories whenever operational history exists; do not cascade-delete business records.
