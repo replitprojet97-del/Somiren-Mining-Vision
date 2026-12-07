@@ -52,6 +52,8 @@ export default function CasesView() {
     }
   };
 
+  const selectedAssignee = users.find(user => String(user.id) === form.assigneeId);
+
   return (
     <div className="space-y-4">
       <Feedback error={error} success={success} />
@@ -67,6 +69,10 @@ export default function CasesView() {
                 <option value="">Sélectionner...</option>
                 {users.filter(u => u.role !== "ADMIN").map(u => <option key={u.id} value={u.id}>{collaboratorOptionLabel(u)}</option>)}
               </Select></Field>
+              {selectedAssignee && <div className="sm:col-span-2 rounded-md border px-3 py-2.5" style={{ borderColor: C.line, background: C.blueBg }} aria-live="polite">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: C.inkSoft }}>Destinataire du dossier</p>
+                <CollaboratorIdentity person={selectedAssignee} showStatus />
+              </div>}
               <p className="text-xs sm:col-span-2" style={{ color: C.inkSoft }}>Un compte suspendu peut recevoir ce dossier ; il devra être réactivé pour y accéder.</p>
               <Field label="Priorité"><Select value={form.priority} onChange={(e:any)=>setForm(f=>({...f, priority: e.target.value}))}>
                 <option value="low">Basse</option><option value="normal">Normale</option><option value="high">Haute</option><option value="urgent">Urgente</option>
