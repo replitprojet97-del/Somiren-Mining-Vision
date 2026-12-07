@@ -44,3 +44,11 @@ La V2 doit être immédiatement reconnaissable pour une personne qui connaît d�
 **Why:** L’utilisateur autorise explicitement la recherche en ligne pour enrichir les contenus du site.
 
 **How to apply:** Utiliser des sources fiables et pertinentes pour le projet. Distinguer le contexte sectoriel des faits propres à SOMIREN et ne pas attribuer à l’entreprise des informations non établies.
+
+## Revue des espaces privés
+
+La revue esthétique de l’administration et de l’espace utilisateur doit inclure une observation directe de chaque page des menus et de ses interactions en session connectée, pas seulement une lecture du code.
+
+**Why:** L’utilisateur a précisé : « Quand je parle d’explorer, c’est vraiment regarder les pages, une vue directe de chaque page. »
+
+**How to apply:** Consigner les pages réellement vues et les limites de vérification. Ne pas déclarer l’ensemble corrigé sur la base d’un échantillon d’écrans ou en présence de défauts bloquants connus.
