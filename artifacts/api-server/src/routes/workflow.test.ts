@@ -198,6 +198,45 @@ test("task and case lifecycle, authorization, notifications, legacy preservation
       assert.equal((await pool.query("SELECT count(*)::int AS count FROM collaborators WHERE id=907")).rows[0].count, 0);
       assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_activity_logs WHERE collaborator_id=902 AND entity_id=907 AND action='deleted'")).rows[0].count, 1);
     });
+    await t.test("deleting a case removes associated tasks and attached documents, and deleting a task removes its attached documents", async () => {
+      const c = await call(902, "/admin/cases", { reference: "DEL-CASE-1", title: "Case to delete", summary: "Cascade delete check", assigneeId: 904 });
+      assert.equal(c.status, 201);
+      const caseId = c.data.case.id;
+      const t1 = await call(902, "/admin/tasks", { title: "Task 1 to delete with docs", assigneeId: 904, caseId });
+      const t2 = await call(902, "/admin/tasks", { title: "Task 2 to delete with case", assigneeId: 904, caseId });
+      assert.equal(t1.status, 201);
+      assert.equal(t2.status, 201);
+      const docOnCase = await call(902, "/admin/document-assignments", {
+        collaboratorId: 904, caseId, title: "Doc attached to case", manualContent: "Case document body",
+      });
+      assert.equal(docOnCase.status, 201);
+      const docOnTask1 = await pool.query(
+        "INSERT INTO workspace_documents(case_id,task_id,title,manual_content,uploaded_by_id) VALUES($1,$2,'Doc on task 1','Body',902) RETURNING id",
+        [caseId, t1.data.task.id],
+      );
+      const docOnTask2 = await pool.query(
+        "INSERT INTO workspace_documents(task_id,title,manual_content,uploaded_by_id) VALUES($1,'Doc on task 2','Body',902) RETURNING id",
+        [t2.data.task.id],
+      );
+      // Deleting task 1 removes its attached document
+      const delTask1 = await call(902, `/admin/tasks/${t1.data.task.id}`, undefined, "DELETE");
+      assert.equal(delTask1.status, 200);
+      assert.equal(delTask1.data.deletedDocumentsCount, 1);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_documents WHERE id=$1", [docOnTask1.rows[0].id])).rows[0].count, 0);
+
+      // Non-admin cannot delete a case
+      assert.equal((await call(904, `/admin/cases/${caseId}`, undefined, "DELETE")).status, 403);
+      // Admin deletes the case: removes remaining task 2, docOnCase (+ assignment), and docOnTask2
+      const delCase = await call(902, `/admin/cases/${caseId}`, undefined, "DELETE");
+      assert.equal(delCase.status, 200);
+      assert.equal(delCase.data.deletedTasksCount, 1);
+      assert.equal(delCase.data.deletedDocumentsCount, 2);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_cases WHERE id=$1", [caseId])).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_tasks WHERE id=$1", [t2.data.task.id])).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_documents WHERE id IN ($1, $2)", [docOnCase.data.document.id, docOnTask2.rows[0].id])).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_document_assignments WHERE id=$1", [docOnCase.data.assignment.id])).rows[0].count, 0);
+      assert.equal((await call(902, `/admin/cases/${caseId}`, undefined, "DELETE")).status, 404);
+    });
   } finally {
     if (server) await new Promise<void>(resolve => server!.close(() => resolve()));
     await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

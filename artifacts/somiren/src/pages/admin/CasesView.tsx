@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Save, X } from "lucide-react";
+import { Plus, Save, Trash2, X } from "lucide-react";
 import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field, SkeletonRows, EmptyState, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import { Link, useSearch } from "wouter";
@@ -16,6 +16,8 @@ export default function CasesView() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ reference: "", title: "", summary: "", assigneeId: "", priority: "normal" });
   const [creating, setCreating] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -30,11 +32,11 @@ export default function CasesView() {
 
   useEffect(() => { load(); }, []);
   useEffect(() => {
-    const refresh = () => { if (!showCreate) load(); };
+    const refresh = () => { if (!showCreate && !deleteTarget) load(); };
     const timer = setInterval(refresh, 20_000);
     window.addEventListener("focus", refresh);
     return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [showCreate]);
+  }, [showCreate, deleteTarget]);
 
   const handleCreate = async () => {
     if (!form.title || !form.reference || !form.summary || !form.assigneeId) return setError("Remplissez les champs obligatoires (*)");
@@ -49,6 +51,26 @@ export default function CasesView() {
       setError(err.error || "Erreur création dossier");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setError(null); setSuccess(null); setDeleting(true);
+    try {
+      const res = await api.del(`/admin/cases/${deleteTarget.case.id}`);
+      const tasksDeleted = res?.deletedTasksCount ?? 0;
+      const docsDeleted = res?.deletedDocumentsCount ?? 0;
+      const details: string[] = [];
+      if (tasksDeleted > 0) details.push(`${tasksDeleted} tâche${tasksDeleted > 1 ? "s" : ""}`);
+      if (docsDeleted > 0) details.push(`${docsDeleted} document${docsDeleted > 1 ? "s" : ""}`);
+      setSuccess(details.length ? `Dossier supprimé avec ${details.join(" et ")}.` : "Dossier supprimé définitivement.");
+      setDeleteTarget(null);
+      load();
+    } catch (err: any) {
+      setError(err.error || "Erreur suppression du dossier");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -93,6 +115,8 @@ export default function CasesView() {
               const c = item.case;
               const assignee = item.assignee;
               const assigneeIdentity = users.find(user => user.id === assignee?.id) || assignee;
+              const tasksCount = item.tasksCount ?? 0;
+              const documentsCount = item.documentsCount ?? 0;
               return (
               <div key={c.id} className="p-4 rounded-md bg-white" style={{ border: `1px solid ${C.line}` }}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -102,11 +126,14 @@ export default function CasesView() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Pill tone={priorityTone(c.priority)}><PriorityLabel p={c.priority} /></Pill>
+                  <GhostBtn icon={Trash2} tone="danger" onClick={() => { setError(null); setSuccess(null); setDeleteTarget(item); }}>Supprimer</GhostBtn>
                 </div>
                 </div>
                 <p className="text-sm mt-3 whitespace-pre-wrap">{c.summary}</p>
                 {c.instructions && <p className="text-sm mt-2 whitespace-pre-wrap">{c.instructions}</p>}
-                <p className="text-xs mt-2">Échéance : {c.dueDate ? new Date(c.dueDate).toLocaleDateString("fr-FR") : "—"} · Avancement validé : {c.progress}%</p>
+                <p className="text-xs mt-2" style={{ color: C.inkSoft }}>
+                  Échéance : {c.dueDate ? new Date(c.dueDate).toLocaleDateString("fr-FR") : "—"} · Avancement validé : {c.progress}% · {tasksCount} tâche{tasksCount > 1 ? "s" : ""} · {documentsCount} document{documentsCount > 1 ? "s" : ""}
+                </p>
                 <WorkflowPanel scope="admin" kind="case" id={c.id} onChanged={load} />
                 <Link className="text-sm underline" href={`/admin?view=tasks&case=${c.id}`}>Consulter les tâches associées</Link>
               </div>
@@ -114,6 +141,53 @@ export default function CasesView() {
           </div>
         )}
       </SectionCard>
+
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(15, 23, 42, 0.55)" }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-case-title"
+        >
+          <div className="w-full max-w-md rounded-md p-5 space-y-4 shadow-lg" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+            <div className="space-y-1">
+              <h3 id="delete-case-title" className="text-base font-semibold" style={{ color: C.ink }}>
+                Supprimer définitivement ce dossier ?
+              </h3>
+              <p className="text-sm font-medium" style={{ color: C.ink }}>
+                {deleteTarget.case.title} <span className="font-normal text-xs" style={{ color: C.inkSoft }}>({deleteTarget.case.reference})</span>
+              </p>
+              {deleteTarget.assignee?.fullName && (
+                <div className="pt-1">
+                  <CollaboratorIdentity person={users.find(u => u.id === deleteTarget.assignee.id) || deleteTarget.assignee} showStatus />
+                </div>
+              )}
+            </div>
+            <div className="rounded-md p-3 text-xs space-y-1" style={{ background: C.redBg, color: C.red, border: `1px solid ${C.red}` }}>
+              <p className="font-semibold">Action irréversible</p>
+              <p>
+                La suppression de ce dossier entraînera également la suppression définitive de toutes les tâches associées
+                ({deleteTarget.tasksCount ?? 0} tâche{(deleteTarget.tasksCount ?? 0) > 1 ? "s" : ""}) ainsi que de tous les documents qui y sont attachés
+                ({deleteTarget.documentsCount ?? 0} document{(deleteTarget.documentsCount ?? 0) > 1 ? "s" : ""}) et leurs attributions.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <GhostBtn icon={X} onClick={() => setDeleteTarget(null)} disabled={deleting}>Annuler</GhostBtn>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-opacity disabled:opacity-50"
+                style={{ background: C.red, color: "#FFFFFF" }}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deleting ? "Suppression..." : "Supprimer définitivement"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

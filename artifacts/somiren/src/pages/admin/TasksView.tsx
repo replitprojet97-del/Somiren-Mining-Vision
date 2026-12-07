@@ -66,9 +66,11 @@ export default function TasksView() {
     setDeleting(id);
     setError(null); setSuccess(null);
     try {
-      await api.del(`/admin/tasks/${id}`);
+      const res = await api.del(`/admin/tasks/${id}`);
       if (editing === id) setEditing(null);
-      setSuccess("Tâche supprimée."); setConfirmId(null); load();
+      const docsDeleted = res?.deletedDocumentsCount ?? 0;
+      setSuccess(docsDeleted > 0 ? `Tâche supprimée avec ${docsDeleted} document${docsDeleted > 1 ? "s" : ""} attaché${docsDeleted > 1 ? "s" : ""}.` : "Tâche supprimée.");
+      setConfirmId(null); load();
     }
     catch (e: any) { setError(e.error || "Suppression impossible"); }
     finally { setDeleting(null); }
@@ -127,7 +129,7 @@ export default function TasksView() {
                 <WorkflowPanel scope="admin" kind="task" id={t.id} onChanged={load} />
                 {confirmId === t.id && (
                   <div className="flex flex-wrap items-center gap-2 p-3 rounded-md" style={{ background: C.redBg }}>
-                    <span className="text-sm" style={{ color: C.red }}>Supprimer définitivement cette tâche ?</span>
+                    <span className="text-sm" style={{ color: C.red }}>Supprimer définitivement cette tâche ainsi que tous les documents qui y sont attachés ?</span>
                     <GhostBtn onClick={() => setConfirmId(null)}>Annuler</GhostBtn>
                     <GhostBtn icon={Trash2} tone="danger" disabled={deleting !== null} onClick={() => remove(t.id)}>Confirmer la suppression</GhostBtn>
                   </div>

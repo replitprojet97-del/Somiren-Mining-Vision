@@ -1,5 +1,5 @@
 import {
-  activityLogsTable, casesTable, collaboratorsTable, db, notificationsTable, tasksTable,
+  activityLogsTable, casesTable, collaboratorsTable, db, documentsTable, notificationsTable, tasksTable,
 } from "@workspace/db";
 import {
   CreateAdminTaskBody, UpdateAdminTaskBody, CreateAdminTaskResponse, UpdateAdminTaskResponse,
@@ -152,18 +152,26 @@ router.delete("/admin/tasks/:id", async (req, res): Promise<void> => {
   const current = res.locals.adminActor as Actor;
   const deleted = await db.transaction(async tx => {
     const context = await lockTaskContext(tx, id.data);
-    if (context.conflict || context.parents.some(parent => ["completed", "submitted"].includes(parent.status))) return "locked";
+    if (context.conflict || context.parents.some(parent => ["completed", "submitted"].includes(parent.status))) return "locked" as const;
+    if (!context.task) return false as const;
+    const deletedDocs = await tx.delete(documentsTable)
+      .where(eq(documentsTable.taskId, id.data))
+      .returning({ id: documentsTable.id });
     const [task] = await tx.delete(tasksTable).where(eq(tasksTable.id, id.data)).returning({ id: tasksTable.id });
-    if (!task) return false;
-    await syncCaseProgress(tx, [context.task?.caseId]);
+    if (!task) return false as const;
+    await syncCaseProgress(tx, [context.task.caseId]);
     await tx.insert(activityLogsTable).values({
-      collaboratorId: current.id, entityType: "task", entityId: task.id, action: "deleted",
+      collaboratorId: current.id,
+      entityType: "task",
+      entityId: task.id,
+      action: "deleted",
+      details: { deletedDocumentsCount: deletedDocs.length },
     });
-    return true;
+    return { deletedDocumentsCount: deletedDocs.length };
   });
   if (deleted === "locked") { res.status(409).json({ error: "Rouvrez le dossier avant de supprimer une tâche liée." }); return; }
   if (!deleted) { res.status(404).json({ error: "Task not found" }); return; }
-  res.json({ success: true });
+  res.json({ success: true, deletedDocumentsCount: deleted.deletedDocumentsCount });
 });
 
 export default router;

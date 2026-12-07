@@ -13,7 +13,7 @@ import {
   ListAdminVideoAuthorizationsResponse, RevokeAdminVideoAuthorizationParams,
   RevokeAdminVideoAuthorizationResponse,
 } from "@workspace/api-zod";
-import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { adminDocumentReturnsRouter } from "./documentReturns";
@@ -471,7 +471,48 @@ router.patch("/admin/roles/:id", requireAdminPermission("MANAGE_PERMISSIONS"), r
 // Everything below contains operational or confidential administration data.
 router.use("/admin", requireConfidentialAdmin);
 const caseSchema = z.object({ reference: z.string().trim().min(1).max(100), title: z.string().trim().min(1).max(300), summary: z.string().trim().min(1).max(2000), description: z.string().max(10000).optional(), instructions: z.string().max(5000).optional(), dueDate: z.coerce.date().nullable().optional(), status: z.enum(["active", "waiting", "completed", "on_hold"]).optional(), priority: prioritySchema.optional(), progress: z.number().int().min(0).max(100).optional(), assigneeId: idSchema });
-router.get("/admin/cases", async (_req, res): Promise<void> => { const cases = await db.select({ case: casesTable, assignee: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email } }).from(casesTable).innerJoin(collaboratorsTable, eq(casesTable.assigneeId, collaboratorsTable.id)).orderBy(desc(casesTable.updatedAt)); res.json({ cases }); });
+router.get("/admin/cases", async (_req, res): Promise<void> => {
+  const rows = await db.select({ case: casesTable, assignee: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email } })
+    .from(casesTable)
+    .innerJoin(collaboratorsTable, eq(casesTable.assigneeId, collaboratorsTable.id))
+    .orderBy(desc(casesTable.updatedAt));
+  const caseIds = rows.map(row => row.case.id);
+  const taskCounts = new Map<number, number>();
+  const docSets = new Map<number, Set<number>>();
+  if (caseIds.length) {
+    const linkedTasks = await db.select({ id: tasksTable.id, caseId: tasksTable.caseId })
+      .from(tasksTable)
+      .where(inArray(tasksTable.caseId, caseIds));
+    const taskToCase = new Map<number, number>();
+    for (const task of linkedTasks) {
+      if (task.caseId !== null) {
+        taskCounts.set(task.caseId, (taskCounts.get(task.caseId) ?? 0) + 1);
+        taskToCase.set(task.id, task.caseId);
+      }
+    }
+    const taskIds = linkedTasks.map(task => task.id);
+    const linkedDocs = await db.select({ id: documentsTable.id, caseId: documentsTable.caseId, taskId: documentsTable.taskId })
+      .from(documentsTable)
+      .where(taskIds.length
+        ? or(inArray(documentsTable.caseId, caseIds), inArray(documentsTable.taskId, taskIds))
+        : inArray(documentsTable.caseId, caseIds));
+    for (const doc of linkedDocs) {
+      const cid = doc.caseId ?? (doc.taskId !== null ? taskToCase.get(doc.taskId) ?? null : null);
+      if (cid !== null) {
+        let set = docSets.get(cid);
+        if (!set) { set = new Set<number>(); docSets.set(cid, set); }
+        set.add(doc.id);
+      }
+    }
+  }
+  res.json({
+    cases: rows.map(row => ({
+      ...row,
+      tasksCount: taskCounts.get(row.case.id) ?? 0,
+      documentsCount: docSets.get(row.case.id)?.size ?? 0,
+    })),
+  });
+});
 router.post("/admin/cases", requireConfidentialAdmin, async (req, res): Promise<void> => {
   const body = caseSchema.safeParse(req.body); if (!body.success) { res.status(400).json({ error: "Invalid case" }); return; }
   const [assignee] = await db.select().from(collaboratorsTable).where(eq(collaboratorsTable.id, body.data.assigneeId));
@@ -500,6 +541,53 @@ router.patch("/admin/cases/:id", requireConfidentialAdmin, async (req, res): Pro
   const { status: _status, progress: _progress, assigneeId: _assignee, ...metadata } = body.data;
   const [item] = await db.update(casesTable).set({ ...metadata, updatedAt: new Date() }).where(eq(casesTable.id, id.data)).returning();
   await addAdminActivity(actor(res), "case", item.id, "updated"); res.json({ case: item });
+});
+router.delete("/admin/cases/:id", requireConfidentialAdmin, async (req, res): Promise<void> => {
+  const id = validId(req.params.id);
+  if (!id.success) { res.status(400).json({ error: "Identifiant de dossier invalide." }); return; }
+  const current = actor(res);
+  const result = await db.transaction(async tx => {
+    const [existing] = await tx.select().from(casesTable)
+      .where(eq(casesTable.id, id.data)).for("update").limit(1);
+    if (!existing) return { error: "Dossier introuvable.", status: 404 };
+
+    const linkedTasks = await tx.select({ id: tasksTable.id })
+      .from(tasksTable)
+      .where(eq(tasksTable.caseId, existing.id));
+    const taskIds = linkedTasks.map(task => task.id);
+
+    const linkedDocs = await tx.select({ id: documentsTable.id })
+      .from(documentsTable)
+      .where(taskIds.length
+        ? or(eq(documentsTable.caseId, existing.id), inArray(documentsTable.taskId, taskIds))
+        : eq(documentsTable.caseId, existing.id));
+    const docIds = linkedDocs.map(doc => doc.id);
+
+    if (docIds.length) {
+      await tx.delete(documentsTable).where(inArray(documentsTable.id, docIds));
+    }
+    if (taskIds.length) {
+      await tx.delete(tasksTable).where(inArray(tasksTable.id, taskIds));
+    }
+    await tx.delete(casesTable).where(eq(casesTable.id, existing.id));
+
+    await tx.insert(activityLogsTable).values({
+      collaboratorId: current.id,
+      entityType: "case",
+      entityId: existing.id,
+      action: "deleted",
+      details: {
+        reference: existing.reference,
+        title: existing.title,
+        assigneeId: existing.assigneeId,
+        deletedTasksCount: taskIds.length,
+        deletedDocumentsCount: docIds.length,
+      },
+    });
+    return { deletedTasksCount: taskIds.length, deletedDocumentsCount: docIds.length };
+  });
+  if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
+  res.json({ success: true, ...result });
 });
 
 router.use(adminDocumentReturnsRouter(requireConfidentialAdmin));
