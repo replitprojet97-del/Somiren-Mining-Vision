@@ -164,7 +164,7 @@ test("task and case lifecycle, authorization, notifications, legacy preservation
       assert.equal(task.data.task.status, "pending");
       assert.equal((await call(904, path("case", false, c.data.case.id))).data.actions.includes("accept"), true);
     });
-    await t.test("suspended collaborators can receive work; deletion preserves operational history", async () => {
+    await t.test("suspended collaborators can receive work; admin deletion removes account and linked data", async () => {
       assert.equal((await call(902, "/admin/collaborators/902", undefined, "DELETE")).status, 400);
       assert.equal((await call(902, "/admin/collaborators/906", undefined, "DELETE")).status, 403);
       const c = await call(902, "/admin/cases", { reference: "SUSPENDED-CASE", title: "Suspended recipient case", summary: "Queued while access is suspended", assigneeId: 905 });
@@ -179,9 +179,19 @@ test("task and case lifecycle, authorization, notifications, legacy preservation
       const taskUpdate = await call(902, `/admin/tasks/${unassignedTask.data.task.id}`, { assigneeId: 905 }, "PATCH");
       assert.equal(taskUpdate.status, 200);
       assert.equal(taskUpdate.data.task.assigneeId, 905);
-      const blockedDelete = await call(902, "/admin/collaborators/905", undefined, "DELETE");
-      assert.equal(blockedDelete.status, 409);
-      assert.match(blockedDelete.data.error, /dossiers, tâches/);
+      const assignedDoc = await call(902, "/admin/document-assignments", {
+        collaboratorId: 905, title: "Document lié au compte supprimé", manualContent: "Contenu temporaire",
+      });
+      assert.equal(assignedDoc.status, 201);
+
+      const cascadeDelete = await call(902, "/admin/collaborators/905", undefined, "DELETE");
+      assert.equal(cascadeDelete.status, 204);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM collaborators WHERE id=905")).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_cases WHERE assignee_id=905")).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_tasks WHERE assignee_id=905")).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_document_assignments WHERE collaborator_id=905")).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_documents WHERE id=$1", [assignedDoc.data.document.id])).rows[0].count, 0);
+      assert.equal((await pool.query("SELECT count(*)::int AS count FROM workspace_activity_logs WHERE collaborator_id=902 AND entity_id=905 AND action='deleted'")).rows[0].count, 1);
 
       const deleted = await call(902, "/admin/collaborators/907", undefined, "DELETE");
       assert.equal(deleted.status, 204);

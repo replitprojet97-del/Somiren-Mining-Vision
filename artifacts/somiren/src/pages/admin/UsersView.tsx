@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import { Search, Unlock, Lock, Edit3, CheckCircle2, UserPlus, Trash2 } from "lucide-react";
+import { Search, Unlock, Lock, Edit3, CheckCircle2, UserPlus, Trash2, AlertTriangle, X } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Form } from "@/components/ui/form";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, Input, Select, Feedback, permissionLabel } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, Input, Select, Feedback, permissionLabel, CollaboratorIdentity } from "./shared";
 import { useAdminApi } from "./api";
 import ArrearsEditor from "./ArrearsEditor";
 import SalaryEditor from "./SalaryEditor";
@@ -34,6 +34,7 @@ export default function UsersView({ currentUserId }: { currentUserId?: number | 
   const [pendingUserIds, setPendingUserIds] = useState<string[]>([]);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -108,14 +109,11 @@ export default function UsersView({ currentUserId }: { currentUserId?: number | 
   const handleDeleteCollaborator = async (user: any) => {
     const userId = String(user.id);
     if (deletingId === userId) return;
-    const confirmed = window.confirm(
-      `Supprimer définitivement le compte de ${user.fullName} ? Cette action est irréversible. Les dossiers, tâches, documents et historiques liés seront conservés et empêcheront la suppression.`
-    );
-    if (!confirmed) return;
     setDeletingId(userId); setError(null); setSuccess(null);
     try {
       await api.del(`/admin/collaborators/${userId}`);
-      setSuccess(`Le compte de ${user.fullName} a été supprimé.`);
+      setSuccess(`Le compte de ${user.fullName} et ses données associées ont été supprimés.`);
+      setConfirmDeleteUser(null);
       if (String(selected?.id) === String(user.id)) setSelected(null);
       await load();
     } catch (err: any) {
@@ -216,7 +214,7 @@ export default function UsersView({ currentUserId }: { currentUserId?: number | 
                       {u.role !== "ADMIN" && String(u.id) !== String(currentUserId ?? "") && (
                         <button
                           type="button"
-                          onClick={() => handleDeleteCollaborator(u)}
+                          onClick={() => { setError(null); setSuccess(null); setConfirmDeleteUser(u); }}
                           disabled={deletingId === String(u.id) || pendingUserIds.includes(u.id)}
                           title="Supprimer le compte"
                           aria-label={`Supprimer le compte de ${u.fullName}`}
@@ -284,6 +282,73 @@ export default function UsersView({ currentUserId }: { currentUserId?: number | 
             />
           )}
         </>
+      )}
+
+      {confirmDeleteUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-collaborator-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(14, 34, 51, 0.55)" }}
+        >
+          <div className="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl space-y-4" style={{ border: `1px solid ${C.line}`, color: C.ink }}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: C.redBg, color: C.red }}>
+                  <AlertTriangle size={18} aria-hidden />
+                </span>
+                <div>
+                  <h2 id="delete-collaborator-title" className="text-base font-semibold" style={{ color: C.ink }}>
+                    Supprimer définitivement ce compte ?
+                  </h2>
+                  <p className="mt-1 text-sm" style={{ color: C.inkSoft }}>
+                    <CollaboratorIdentity person={confirmDeleteUser} showRole />
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer"
+                disabled={deletingId === String(confirmDeleteUser.id)}
+                onClick={() => setConfirmDeleteUser(null)}
+                className="rounded-md p-1.5 hover:bg-gray-100 disabled:opacity-50"
+                style={{ color: C.inkSoft }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="rounded-md p-3.5 text-sm space-y-1.5" style={{ background: C.redBg, color: C.red }}>
+              <p className="font-semibold">Cette action est irréversible.</p>
+              <p>
+                La suppression de ce compte entraînera également la suppression définitive de toutes ses données associées : dossiers, tâches, documents attribués et retournés, demandes, messages, réunions, données de paie/arriérés et historique d’activité.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingId === String(confirmDeleteUser.id)}
+                onClick={() => setConfirmDeleteUser(null)}
+                className="inline-flex items-center justify-center rounded-md px-3.5 py-2 text-[13px] font-medium disabled:opacity-50"
+                style={{ background: "white", color: C.ink, border: `1px solid ${C.line}` }}
+                data-testid="button-cancel-delete-collaborator"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === String(confirmDeleteUser.id)}
+                onClick={() => handleDeleteCollaborator(confirmDeleteUser)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                style={{ background: C.red, color: "white" }}
+                data-testid="button-confirm-delete-collaborator"
+              >
+                <Trash2 size={14} aria-hidden />
+                {deletingId === String(confirmDeleteUser.id) ? "Suppression…" : "Supprimer définitivement"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

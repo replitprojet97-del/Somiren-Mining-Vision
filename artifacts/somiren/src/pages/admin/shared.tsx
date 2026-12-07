@@ -141,6 +141,7 @@ export function permissionLabel(code: string) {
 const ACTION_LABELS: Record<string, string> = {
   created: "a créé un élément",
   updated: "a mis à jour un élément",
+  replaced: "a remplacé un document attribué",
   deleted: "a supprimé un élément",
   assigned: "a assigné un élément",
   generated: "a généré un document",

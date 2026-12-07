@@ -58,13 +58,14 @@ test("document dispatch is atomic, private, version-checked and idempotent", {
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
     const port = (server.address() as { port: number }).port;
-    const call = async (actor: number | null, path: string, body?: object) => {
+    const call = async (actor: number | null, path: string, body?: object, method?: string) => {
       const r = await fetch(`http://127.0.0.1:${port}${path}`, {
-        method: body ? "POST" : "GET",
+        method: method ?? (body ? "POST" : "GET"),
         headers: { "Content-Type": "application/json", ...(actor ? { cookie: `somiren_collaborator_session=${tokens.get(actor)}` } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      return { status: r.status, data: await r.json() as Record<string, any> };
+      const text = await r.text();
+      return { status: r.status, data: text ? JSON.parse(text) as Record<string, any> : {} };
     };
     const endpoint = "/admin/document-management/documents/3201/dispatch";
     const input = { requestId: randomUUID(), expectedAssetId: null, instruction: "Review this test document", recipients: [{ collaboratorId: 3202 }, { collaboratorId: 3203 }, { collaboratorId: 3205 }], newTask: { title: "Review", priority: "high", dueAt: null } };
@@ -147,6 +148,31 @@ test("document dispatch is atomic, private, version-checked and idempotent", {
     assert.equal(linked.status, 200);
     const perms = (await pool.query("SELECT permissions FROM collaborators WHERE id=3202")).rows[0].permissions;
     assert.ok(!perms.includes("MANAGE_ASSIGNED_TASKS"));
+
+    // Replacing and deleting an assigned document sent by mistake.
+    const assignmentId = simpleAssignment.data.assignment.id;
+    assert.equal((await call(3202, `/admin/document-assignments/${assignmentId}`, { title: "Unauthorized" }, "PATCH")).status, 403);
+    assert.equal((await call(3202, `/admin/document-assignments/${assignmentId}`, undefined, "DELETE")).status, 403);
+    const invalidEmpty = await call(3201, `/admin/document-assignments/${assignmentId}`, { manualContent: "" }, "PATCH");
+    assert.equal(invalidEmpty.status, 400);
+    const replaced = await call(3201, `/admin/document-assignments/${assignmentId}`, {
+      title: "Version corrigée", manualContent: "Contenu corrigé envoyé par la Direction", instruction: "Utiliser cette version",
+    }, "PATCH");
+    assert.equal(replaced.status, 200, JSON.stringify(replaced.data));
+    assert.equal(replaced.data.document.title, "Version corrigée");
+    assert.equal(replaced.data.assignment.instruction, "Utiliser cette version");
+    const afterReplace = await call(3205, "/workspace/documents/received");
+    assert.equal(afterReplace.status, 200);
+    assert.ok(JSON.stringify(afterReplace.data).includes("Version corrigée"));
+    assert.ok(!JSON.stringify(afterReplace.data).includes("Prepared while suspended"));
+
+    const removed = await call(3201, `/admin/document-assignments/${assignmentId}`, undefined, "DELETE");
+    assert.equal(removed.status, 204);
+    assert.equal((await call(3201, `/admin/document-assignments/${assignmentId}`, undefined, "DELETE")).status, 404);
+    const afterDelete = await call(3205, "/workspace/documents/received");
+    assert.equal(afterDelete.status, 200);
+    assert.ok(!JSON.stringify(afterDelete.data).includes("Version corrigée"));
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM workspace_documents WHERE id=$1", [simpleAssignment.data.document.id])).rows[0].n, 0);
   } finally {
     if (server) await new Promise<void>(resolve => server!.close(() => resolve()));
     await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

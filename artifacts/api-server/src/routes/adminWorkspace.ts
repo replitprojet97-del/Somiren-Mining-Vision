@@ -1,8 +1,10 @@
 import {
   activityLogsTable, casesTable, collaboratorLoginChallengesTable, collaboratorSessionsTable,
   collaboratorTwoFactorTable, collaboratorsTable, db,
-  documentAssignmentsTable, documentsTable, executiveRequestsTable, meetingParticipantsTable,
-  meetingsTable, shipmentsTable, workspaceRolesTable, notificationsTable, conversationsTable,
+  documentAssignmentsTable, documentReturnsTable, documentTemplatesTable, documentsTable,
+  executiveRequestsTable, meetingParticipantsTable,
+  meetingsTable, paymentRequirementDocumentsTable, shipmentsTable, tasksTable,
+  workspaceRolesTable, notificationsTable, conversationsTable,
   messagesTable, privateUploadsTable,
   videoAuthorizationsTable,
 } from "@workspace/db";
@@ -332,11 +334,68 @@ router.delete("/admin/collaborators/:id", requireUserManager, async (req, res): 
       ) AS retained_records
     `);
     const labels = (linkedRecords.rows as { label: string }[]).map(row => row.label);
-    if (labels.length) {
+    if (labels.length && current.role !== "ADMIN") {
       return {
-        error: `Suppression refusée pour préserver ${labels.join(", ")}. Suspendez le compte ou réattribuez d’abord ces éléments.`,
-        status: 409,
+        error: "Seul un administrateur peut supprimer un compte contenant des données liées.",
+        status: 403,
       };
+    }
+
+    const assignedDocRows = await tx
+      .select({ documentId: documentAssignmentsTable.documentId })
+      .from(documentAssignmentsTable)
+      .where(eq(documentAssignmentsTable.collaboratorId, target.id));
+    const assignedDocIds = [...new Set(assignedDocRows.map(row => row.documentId))];
+
+    await tx.delete(documentAssignmentsTable).where(eq(documentAssignmentsTable.collaboratorId, target.id));
+    if (assignedDocIds.length) {
+      const stillReferenced = await tx
+        .select({ documentId: documentAssignmentsTable.documentId })
+        .from(documentAssignmentsTable)
+        .where(inArray(documentAssignmentsTable.documentId, assignedDocIds));
+      const keepIds = new Set(stillReferenced.map(row => row.documentId));
+      const orphanDocIds = assignedDocIds.filter(docId => !keepIds.has(docId));
+      if (orphanDocIds.length) {
+        await tx.delete(documentsTable).where(inArray(documentsTable.id, orphanDocIds));
+      }
+    }
+
+    const targetUploads = await tx
+      .select({ id: privateUploadsTable.id })
+      .from(privateUploadsTable)
+      .where(eq(privateUploadsTable.uploadedById, target.id));
+    const targetUploadIds = targetUploads.map(row => row.id);
+
+    if (targetUploadIds.length) {
+      await tx.delete(documentReturnsTable).where(inArray(documentReturnsTable.assetId, targetUploadIds));
+      await tx.update(meetingsTable)
+        .set({ videoAssetId: null, updatedAt: new Date() })
+        .where(inArray(meetingsTable.videoAssetId, targetUploadIds));
+      await tx.update(documentsTable)
+        .set({ assetId: null, objectPath: null, fileName: null, fileSize: null, contentType: null, updatedAt: new Date() })
+        .where(and(inArray(documentsTable.assetId, targetUploadIds), ne(documentsTable.uploadedById, target.id)));
+      await tx.update(messagesTable)
+        .set({ audioAssetId: null })
+        .where(and(inArray(messagesTable.audioAssetId, targetUploadIds), ne(messagesTable.senderId, target.id)));
+      await tx.update(collaboratorsTable)
+        .set({ profilePhotoAssetId: null, updatedAt: new Date() })
+        .where(inArray(collaboratorsTable.profilePhotoAssetId, targetUploadIds));
+    }
+
+    await tx.delete(documentsTable).where(eq(documentsTable.uploadedById, target.id));
+    await tx.delete(documentTemplatesTable).where(eq(documentTemplatesTable.createdById, target.id));
+    await tx.delete(tasksTable).where(eq(tasksTable.assigneeId, target.id));
+    await tx.delete(casesTable).where(eq(casesTable.assigneeId, target.id));
+    await tx.delete(executiveRequestsTable).where(eq(executiveRequestsTable.assigneeId, target.id));
+    await tx.delete(messagesTable).where(eq(messagesTable.senderId, target.id));
+    await tx.delete(conversationsTable).where(eq(conversationsTable.collaboratorId, target.id));
+    await tx.delete(paymentRequirementDocumentsTable).where(eq(paymentRequirementDocumentsTable.submittedById, target.id));
+    await tx.delete(activityLogsTable).where(eq(activityLogsTable.collaboratorId, target.id));
+    await tx.update(collaboratorsTable)
+      .set({ profilePhotoAssetId: null, updatedAt: new Date() })
+      .where(eq(collaboratorsTable.id, target.id));
+    if (targetUploadIds.length) {
+      await tx.delete(privateUploadsTable).where(inArray(privateUploadsTable.id, targetUploadIds));
     }
 
     await tx.delete(collaboratorsTable).where(eq(collaboratorsTable.id, target.id));
@@ -345,6 +404,11 @@ router.delete("/admin/collaborators/:id", requireUserManager, async (req, res): 
       entityType: "collaborator",
       entityId: target.id,
       action: "deleted",
+      details: {
+        email: target.email,
+        fullName: target.fullName,
+        deletedLinkedData: labels,
+      },
     });
     return { deleted: true };
   });
@@ -450,7 +514,56 @@ const assignmentSchema = z.object({
   dueAt: z.coerce.date().nullable().optional(),
   instruction: z.string().max(5000).optional(),
 }).strict().refine(value => Boolean(value.assetId || value.manualContent?.trim()), "An attachment or manual content is required");
-router.get("/admin/document-assignments", requireConfidentialAdmin, async (_req, res): Promise<void> => { const assignments = await db.select({ assignment: documentAssignmentsTable, document: documentsTable, collaborator: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email }, case: casesTable }).from(documentAssignmentsTable).innerJoin(documentsTable, eq(documentAssignmentsTable.documentId, documentsTable.id)).innerJoin(collaboratorsTable, eq(documentAssignmentsTable.collaboratorId, collaboratorsTable.id)).leftJoin(casesTable, eq(documentsTable.caseId, casesTable.id)).orderBy(desc(documentAssignmentsTable.updatedAt)); res.json({ assignments }); });
+const assignmentUpdateSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  manualContent: z.string().max(10000).nullable().optional(),
+  assetId: z.string().uuid().optional(),
+  removeAttachment: z.boolean().optional(),
+  caseId: idSchema.nullable().optional(),
+  priority: prioritySchema.optional(),
+  dueAt: z.coerce.date().nullable().optional(),
+  instruction: z.string().max(5000).nullable().optional(),
+}).strict()
+  .refine(v => Object.keys(v).length > 0, "At least one field is required")
+  .refine(v => !(v.assetId && v.removeAttachment), "Cannot attach and remove a file at the same time");
+
+router.get("/admin/document-assignments", requireConfidentialAdmin, async (_req, res): Promise<void> => {
+  const rows = await db.select({
+    assignment: documentAssignmentsTable,
+    document: documentsTable,
+    collaborator: {
+      id: collaboratorsTable.id,
+      fullName: collaboratorsTable.fullName,
+      email: collaboratorsTable.email,
+      role: collaboratorsTable.role,
+      isActive: collaboratorsTable.isActive,
+    },
+    case: casesTable,
+  })
+    .from(documentAssignmentsTable)
+    .innerJoin(documentsTable, eq(documentAssignmentsTable.documentId, documentsTable.id))
+    .innerJoin(collaboratorsTable, eq(documentAssignmentsTable.collaboratorId, collaboratorsTable.id))
+    .leftJoin(casesTable, eq(documentsTable.caseId, casesTable.id))
+    .orderBy(desc(documentAssignmentsTable.updatedAt));
+
+  const ids = rows.map(row => row.assignment.id);
+  const returnCounts = new Map<number, number>();
+  if (ids.length) {
+    const returns = await db
+      .select({ assignmentId: documentReturnsTable.assignmentId })
+      .from(documentReturnsTable)
+      .where(inArray(documentReturnsTable.assignmentId, ids));
+    for (const item of returns) {
+      returnCounts.set(item.assignmentId, (returnCounts.get(item.assignmentId) ?? 0) + 1);
+    }
+  }
+  res.json({
+    assignments: rows.map(row => ({
+      ...row,
+      returnsCount: returnCounts.get(row.assignment.id) ?? 0,
+    })),
+  });
+});
 router.post("/admin/document-assignments", requireConfidentialAdmin, async (req, res): Promise<void> => {
   const body = assignmentSchema.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Invalid document assignment" }); return; }
@@ -488,12 +601,166 @@ router.post("/admin/document-assignments", requireConfidentialAdmin, async (req,
       collaboratorId: body.data.collaboratorId,
       title: "New document assigned",
       body: `A document has been assigned: ${body.data.title}`,
+      targetPath: "/espace-collaborateur/documents",
     });
     return { document, assignment };
   });
   if ("error" in result) { res.status(400).json({ error: result.error }); return; }
   await addAdminActivity(current, "document_assignment", result.assignment.id, "created");
   res.status(201).json(result);
+});
+router.patch("/admin/document-assignments/:id", requireConfidentialAdmin, async (req, res): Promise<void> => {
+  const id = validId(req.params.id);
+  const body = assignmentUpdateSchema.safeParse(req.body);
+  if (!id.success || !body.success) {
+    res.status(400).json({ error: "Données de remplacement du document invalides." });
+    return;
+  }
+  const current = actor(res);
+  const result = await db.transaction(async tx => {
+    const [existingAssignment] = await tx.select().from(documentAssignmentsTable)
+      .where(eq(documentAssignmentsTable.id, id.data)).for("update").limit(1);
+    if (!existingAssignment) return { error: "Attribution de document introuvable.", status: 404 };
+
+    const [existingDoc] = await tx.select().from(documentsTable)
+      .where(eq(documentsTable.id, existingAssignment.documentId)).for("update").limit(1);
+    if (!existingDoc) return { error: "Document introuvable.", status: 404 };
+
+    if (body.data.caseId !== undefined && body.data.caseId !== null) {
+      const [workspaceCase] = await tx.select({ id: casesTable.id }).from(casesTable)
+        .where(and(eq(casesTable.id, body.data.caseId), eq(casesTable.assigneeId, existingAssignment.collaboratorId))).limit(1);
+      if (!workspaceCase) return { error: "Le dossier sélectionné doit appartenir au destinataire.", status: 400 };
+    }
+
+    let newAsset: Awaited<ReturnType<typeof consumeUpload>>;
+    if (body.data.assetId) {
+      newAsset = await consumeUpload(tx, body.data.assetId, current.id, "document", "document");
+      if (!newAsset) return { error: "La pièce jointe doit être un document téléversé par cet administrateur.", status: 400 };
+    }
+
+    const nextTitle = body.data.title ?? existingDoc.title;
+    const nextManualContent = body.data.manualContent !== undefined
+      ? (body.data.manualContent?.trim() ? body.data.manualContent : null)
+      : existingDoc.manualContent;
+    const nextAssetId = newAsset ? newAsset.id : body.data.removeAttachment ? null : existingDoc.assetId;
+    const nextObjectPath = newAsset ? newAsset.objectPath : body.data.removeAttachment ? null : existingDoc.objectPath;
+    const nextFileName = newAsset ? newAsset.fileName : body.data.removeAttachment ? null : existingDoc.fileName;
+    const nextFileSize = newAsset ? newAsset.size : body.data.removeAttachment ? null : existingDoc.fileSize;
+    const nextContentType = newAsset ? newAsset.contentType : body.data.removeAttachment ? null : existingDoc.contentType;
+    const nextCaseId = body.data.caseId !== undefined ? body.data.caseId : existingDoc.caseId;
+
+    if (!nextAssetId && !nextManualContent?.trim()) {
+      return { error: "Un fichier joint ou un contenu rédigé est obligatoire.", status: 400 };
+    }
+
+    const sharedRows = await tx
+      .select({ id: documentAssignmentsTable.id })
+      .from(documentAssignmentsTable)
+      .where(eq(documentAssignmentsTable.documentId, existingDoc.id));
+
+    let updatedDoc: typeof existingDoc;
+    if (sharedRows.length > 1) {
+      const { id: _id, createdAt: _created, updatedAt: _updated, ...rest } = existingDoc;
+      const [inserted] = await tx.insert(documentsTable).values({
+        ...rest,
+        title: nextTitle,
+        manualContent: nextManualContent,
+        assetId: nextAssetId,
+        objectPath: nextObjectPath,
+        fileName: nextFileName,
+        fileSize: nextFileSize,
+        contentType: nextContentType,
+        caseId: nextCaseId,
+        uploadedById: current.id,
+      }).returning();
+      updatedDoc = inserted;
+    } else {
+      const [updated] = await tx.update(documentsTable).set({
+        title: nextTitle,
+        manualContent: nextManualContent,
+        assetId: nextAssetId,
+        objectPath: nextObjectPath,
+        fileName: nextFileName,
+        fileSize: nextFileSize,
+        contentType: nextContentType,
+        caseId: nextCaseId,
+        updatedAt: new Date(),
+      }).where(eq(documentsTable.id, existingDoc.id)).returning();
+      updatedDoc = updated;
+    }
+
+    const contentChanged = Boolean(
+      newAsset || body.data.removeAttachment || body.data.manualContent !== undefined || body.data.title !== undefined,
+    );
+    const [updatedAssignment] = await tx.update(documentAssignmentsTable).set({
+      documentId: updatedDoc.id,
+      instruction: body.data.instruction !== undefined ? body.data.instruction : existingAssignment.instruction,
+      priority: body.data.priority ?? existingAssignment.priority,
+      dueAt: body.data.dueAt !== undefined ? body.data.dueAt : existingAssignment.dueAt,
+      status: contentChanged ? "received" : existingAssignment.status,
+      updatedAt: new Date(),
+    }).where(eq(documentAssignmentsTable.id, existingAssignment.id)).returning();
+
+    await tx.insert(notificationsTable).values({
+      collaboratorId: existingAssignment.collaboratorId,
+      title: "Document mis à jour",
+      body: `Le document « ${updatedDoc.title} » a été remplacé par la Direction.`,
+      targetPath: "/espace-collaborateur/documents",
+    });
+
+    await tx.insert(activityLogsTable).values({
+      collaboratorId: current.id,
+      entityType: "document_assignment",
+      entityId: existingAssignment.id,
+      action: "replaced",
+      details: {
+        collaboratorId: existingAssignment.collaboratorId,
+        documentId: updatedDoc.id,
+        title: updatedDoc.title,
+      },
+    });
+    return { document: updatedDoc, assignment: updatedAssignment };
+  });
+  if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
+  res.json(result);
+});
+router.delete("/admin/document-assignments/:id", requireConfidentialAdmin, async (req, res): Promise<void> => {
+  const id = validId(req.params.id);
+  if (!id.success) { res.status(400).json({ error: "Identifiant d’attribution invalide." }); return; }
+  const current = actor(res);
+  const result = await db.transaction(async tx => {
+    const [existingAssignment] = await tx.select().from(documentAssignmentsTable)
+      .where(eq(documentAssignmentsTable.id, id.data)).for("update").limit(1);
+    if (!existingAssignment) return { error: "Attribution de document introuvable.", status: 404 };
+
+    const [existingDoc] = await tx.select().from(documentsTable)
+      .where(eq(documentsTable.id, existingAssignment.documentId)).for("update").limit(1);
+
+    await tx.delete(documentAssignmentsTable).where(eq(documentAssignmentsTable.id, existingAssignment.id));
+
+    const remaining = await tx
+      .select({ id: documentAssignmentsTable.id })
+      .from(documentAssignmentsTable)
+      .where(eq(documentAssignmentsTable.documentId, existingAssignment.documentId))
+      .limit(1);
+    if (!remaining.length && existingDoc) {
+      await tx.delete(documentsTable).where(eq(documentsTable.id, existingDoc.id));
+    }
+
+    await tx.insert(activityLogsTable).values({
+      collaboratorId: current.id,
+      entityType: "document_assignment",
+      entityId: existingAssignment.id,
+      action: "deleted",
+      details: {
+        collaboratorId: existingAssignment.collaboratorId,
+        documentTitle: existingDoc?.title ?? null,
+      },
+    });
+    return { deleted: true };
+  });
+  if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
+  res.sendStatus(204);
 });
 router.get("/admin/document-assignments/:id/file", requireConfidentialAdmin, async (req, res): Promise<void> => {
   const id = validId(req.params.id);
