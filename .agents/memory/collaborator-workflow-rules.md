@@ -38,3 +38,9 @@ General Management must validate submitted work before it becomes completed. A r
 **Why:** The user approved this common lifecycle to make the collaborator and administration workspaces consistent.
 
 **How to apply:** Accepting a case does not accept its tasks. Validating its last task does not close the case: all linked tasks must be validated, then the case must be submitted and validated separately. Preserve existing records' states rather than mass-resetting or retroactively revalidating them.
+
+Keep private message drafts, including audio blobs, volatile and scoped to the authenticated session rather than browser storage.
+
+**Why:** Navigation should not discard a collaborator's unsent work, but a shared device must not expose it after sign-out. This intentionally favors confidentiality over recovery after a browser reload.
+
+**How to apply:** Preserve drafts between internal pages and conversation switches; destroy the whole draft store on sign-out or account change. Verify both navigation retention and a sign-out/sign-in boundary whenever draft persistence evolves.

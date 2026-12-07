@@ -171,7 +171,7 @@ export function ProfilePhoto({
             {isUploading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
             {isUploading ? w("Enregistrement…", "Saving…") : photo ? w("Changer ma photo", "Change my photo") : w("Choisir une photo", "Choose a photo")}
           </button>
-          <button
+          {(photo || (!removed && fallbackSrc)) && <button
             type="button"
             onClick={() => void onRemove()}
             disabled={busy}
@@ -179,7 +179,7 @@ export function ProfilePhoto({
           >
             {isRemoving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
             {isRemoving ? w("Suppression…", "Removing…") : w("Retirer la photo", "Remove photo")}
-          </button>
+          </button>}
         </div>
         {displayedError && (
           <p className="mt-2 text-sm text-red-700" role="alert">

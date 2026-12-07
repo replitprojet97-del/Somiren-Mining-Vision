@@ -23,7 +23,7 @@ export default function PdfPreview({ url, title, className = "" }: {
     void import("pdfjs-dist").then(pdf => {
       if (!active) return;
       pdf.GlobalWorkerOptions.workerSrc = workerUrl;
-      task = pdf.getDocument({ url, useWasm: false });
+      task = pdf.getDocument({ url, useWasm: false, enableXfa: false });
       return task.promise;
     }).then(pdf => {
       if (active && pdf) setDocument(pdf);

@@ -179,7 +179,9 @@ export function AudioComposer({ onChange, mode, disabled = false, transcriptionE
         recordingPartsRef.current = [];
         if (mountedRef.current && blob.size > 0) {
           const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-           acceptAudio(blob, `${languageRef.current === "en" ? "recording" : "enregistrement"}-${timestamp}.webm`);
+          const baseMime = blob.type.split(";")[0].toLowerCase();
+          const extension = baseMime === "audio/mp4" ? "m4a" : baseMime === "audio/ogg" ? "ogg" : "webm";
+          acceptAudio(blob, `${languageRef.current === "en" ? "recording" : "enregistrement"}-${timestamp}.${extension}`);
         }
         stream.getTracks().forEach((track) => track.stop());
         if (recordingStreamRef.current === stream) recordingStreamRef.current = null;

@@ -8,6 +8,7 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { apiLimiter, sessionLimiter, logoutLimiter } from "./lib/requestLimits";
 import { createJsonBodyParser, jsonBodyErrorHandler } from "./lib/requestBody";
+import { createOriginPolicy } from "./lib/allowedOrigins";
 import { requireAdminAccess, requireConfidentialAdmin } from "./routes/adminWorkspace";
 
 const app: Express = express();
@@ -20,29 +21,18 @@ app.use(helmet({
 }));
 
 // CORS — allow production domains + dev proxy + any extra origins from env
-const extraOrigins = (process.env.EXTRA_ALLOWED_ORIGINS ?? "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
-
-const allowedOrigins: (string | RegExp)[] = [
-  "https://somiren.com",
-  "https://www.somiren.com",
-  ...extraOrigins,
-  ...(process.env.NODE_ENV === "development"
-    ? [/\.replit\.dev$/, /\.replit\.app$/, /localhost/]
-    : []),
-];
+const isAllowedOrigin = createOriginPolicy({
+  extraOrigins: process.env.EXTRA_ALLOWED_ORIGINS,
+  development: process.env.NODE_ENV === "development",
+  developmentDomains: [process.env.REPLIT_DEV_DOMAIN ?? "", process.env.REPLIT_DOMAINS ?? ""],
+});
 app.use((req, res, next) => {
   const origin = req.get("origin");
   if (!origin) {
     next();
     return;
   }
-  const allowed = allowedOrigins.some((candidate) =>
-    typeof candidate === "string" ? candidate === origin : candidate.test(origin)
-  );
-  if (!allowed) {
+  if (!isAllowedOrigin(origin)) {
     res.status(403).json({ error: "Origine non autorisée." });
     return;
   }
@@ -52,10 +42,7 @@ app.use(cors({
   origin: (origin, cb) => {
     // Allow server-to-server / curl (no origin)
     if (!origin) return cb(null, true);
-    const allowed = allowedOrigins.some((o) =>
-      typeof o === "string" ? o === origin : o.test(origin)
-    );
-    cb(null, allowed);
+    cb(null, isAllowedOrigin(origin));
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"],
@@ -100,10 +87,7 @@ app.use("/api", (req, res, next) => {
     next();
     return;
   }
-  const allowed = allowedOrigins.some((candidate) =>
-    typeof candidate === "string" ? candidate === origin : candidate.test(origin)
-  );
-  if (!allowed) {
+  if (!isAllowedOrigin(origin)) {
     res.status(403).json({ error: "Origine non autorisée." });
     return;
   }

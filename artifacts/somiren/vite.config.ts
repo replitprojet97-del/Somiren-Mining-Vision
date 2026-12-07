@@ -66,6 +66,9 @@ export default defineConfig({
     },
     fs: {
       strict: true,
+      // An explicit list replaces Vite's defaults: retain them as well as
+      // denying private development fixtures and internal agent files.
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.local/**", "**/.agents/**"],
     },
   },
   preview: {

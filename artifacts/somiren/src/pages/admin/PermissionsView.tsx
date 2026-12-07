@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { workspaceRoleLabel } from "@/lib/workspace-role";
 import { Edit3, CheckCircle2 } from "lucide-react";
 import { C, SectionCard, PrimaryBtn, GhostBtn, Feedback, SkeletonRows, permissionLabel } from "./shared";
 import { useAdminApi } from "./api";
@@ -59,11 +60,14 @@ export default function PermissionsView({ canEdit = true }: { canEdit?: boolean 
 function RoleEditor({ role, allPerms, isEditing, onEdit, onSave, onCancel, canEdit }: any) {
   const [perms, setPerms] = useState<string[]>(role.permissions || []);
   useEffect(() => { setPerms(role.permissions || []); }, [role, isEditing]);
+  const roleCode = [role.code, role.label, role.name].find(value =>
+    ["ADMIN", "COLLABORATOR", "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR"].includes(value));
+  const roleTitle = roleCode ? workspaceRoleLabel(roleCode, "fr") : role.label || role.name || role.code;
 
   const toggle = (p: string) => setPerms(prev => prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]);
 
   return (
-    <SectionCard title={role.label || role.name || role.code} action={
+    <SectionCard title={roleTitle} action={
       isEditing ? (
         <div className="flex gap-2">
           <GhostBtn onClick={onCancel}>Annuler</GhostBtn>

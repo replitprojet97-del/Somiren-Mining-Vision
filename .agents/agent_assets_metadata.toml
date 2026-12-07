@@ -199,3 +199,17 @@ mtime_ms = 1796651651828
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:524a6f23-fe63-4bf6-9580-61f84752f582/c557cc53-37c8-475f-9537-6a98213c8ccb/2460496a-e12f-4ef3-864d-93a9cbc775ba"
 storage_version_token = "1796651792720343"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "RhCzzkHZ-akZBDlCunkjG"
+uri = "file://.local/somiren-quality-audit.html"
+type = "html"
+title = "Bilan de contrôle Somiren"
+description = "Pages examinées, corrections, captures réelles, résultats de sécurité, limites des vérifications et comptes fictifs pour ta relecture."
+logical_id = "09a4a9d3-6b7e-4d65-b407-1ffeb4d63126"
+content_hash = "sha256:48920882359a1e16dd64c5eb7c3ce6b20090f512486ea49c6b74fdc354de83ad"
+size = 414866
+mtime_ms = 1796659321321
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:524a6f23-fe63-4bf6-9580-61f84752f582/09a4a9d3-6b7e-4d65-b407-1ffeb4d63126/b1b053f6-d605-4453-b593-9ee4460be84d"
+storage_version_token = "1796659751481039"
+content_type = "text/html"

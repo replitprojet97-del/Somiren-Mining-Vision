@@ -40,7 +40,7 @@ export default function Cases() {
       </tr></thead><tbody>
         {!filtered.length && !isError && <tr><td colSpan={4}><EmptyState icon={Folder} text={w("Aucun dossier trouvé.", "No cases found.")} /></td></tr>}
         {filtered.map((c: any) => <tr key={c.id} className="border-t" style={{ borderColor: C.line }}>
-          <td className="p-4 min-w-48"><Link className="font-medium hover:underline text-left" href={`/espace-collaborateur/cases?item=${c.id}`} data-testid={`button-case-${c.id}`}>{c.title}</Link><p className="text-xs mt-1">{c.reference}</p></td>
+          <td className="p-4 min-w-48"><Link className="font-medium underline underline-offset-4 hover:opacity-75 text-left" style={{ color: C.green }} href={`/espace-collaborateur/cases?item=${c.id}`} aria-label={`${w("Ouvrir le dossier", "Open case")} : ${c.title}`} data-testid={`button-case-${c.id}`}>{c.title}</Link><p className="text-xs mt-1">{c.reference}</p></td>
           <td className="p-4 whitespace-nowrap">{c.dueDate ? format(new Date(c.dueDate), "dd MMM yyyy", { locale: dateLocale }) : "—"}</td>
           <td className="p-4"><Pill tone={priorityTone(c.priority)}>{priorityLabel(c.priority, w)}</Pill></td>
           <td className="p-4"><Pill tone={c.status === "completed" ? "basse" : "info"}>{workflowLabel(c.status, w)}</Pill></td>

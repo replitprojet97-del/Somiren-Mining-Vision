@@ -63,7 +63,7 @@ export function ReceivedAudioTranscript({ fileEndpoint, sourceLanguage }: {
       </label>
       <button type="button" onClick={() => void transcribe()} disabled={busy}
         className="rounded bg-[#b4682f] px-3 py-2 text-xs text-white disabled:opacity-50" data-testid="button-transcribe-received-audio">
-        {busy ? w("Transcription en cours…", "Transcribing…") : w("Transcrire et traduire (facultatif)", "Transcribe and translate (optional)")}
+        {busy ? w("Transcription en cours…", "Transcribing…") : w("Transcrire et traduire", "Transcribe and translate")}
       </button>
       {busy && <button type="button" className="ml-2 text-xs underline" onClick={() => controller.current?.abort()}>
         {w("Annuler", "Cancel")}

@@ -15,6 +15,7 @@ import { useProtection } from "@/hooks/useProtection";
 import WorkspaceLayout from "@/pages/workspace/WorkspaceLayout";
 import CollaboratorLogin from "@/pages/workspace/CollaboratorLogin";
 import { WorkspaceAuthProvider, useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
+import { MessageDraftsProvider } from "@/contexts/MessageDraftsContext";
 import { shouldRetryApiRequest } from "@/lib/api-error";
 
 const queryClient = new QueryClient({
@@ -96,7 +97,9 @@ function AppInner() {
     <WouterRouter base={basePath}>
       <ScrollManager />
       <WorkspaceAuthProvider>
-        <AppRoutes />
+        <MessageDraftsProvider>
+          <AppRoutes />
+        </MessageDraftsProvider>
       </WorkspaceAuthProvider>
     </WouterRouter>
   );

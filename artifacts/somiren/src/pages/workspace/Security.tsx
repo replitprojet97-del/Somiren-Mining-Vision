@@ -6,6 +6,7 @@ import { workspaceRoleLabel } from "@/lib/workspace-role";
 import { format } from "date-fns";
 import TwoFactorSettings from "./TwoFactorSettings";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import { workflowActionLabel } from "@/lib/workflow";
 
 export default function Security() {
   const { lang, w, dateLocale } = useWorkspaceLocale();
@@ -17,6 +18,7 @@ export default function Security() {
   if (loadingSessions || loadingActivity) return <div className="p-8 flex justify-center">{w("Chargement...", "Loading...")}</div>;
 
   const activityActionLabel = (action: string) => {
+    if (action.startsWith("workflow:")) return workflowActionLabel(action.slice(9), w);
     const labels: Record<string, string> = {
       created: w("Créé", "Created"),
       updated: w("Modifié", "Updated"),

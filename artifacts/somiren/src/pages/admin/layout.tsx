@@ -8,7 +8,7 @@ export function Sidebar({ nav, active, setActive, collapsed, setCollapsed, mobil
   return (
     <>
       {mobileOpen && <div className="fixed inset-0 bg-[#0E2233]/50 z-30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
-      <aside aria-label="Navigation de l’administration" className={`fixed md:static z-40 h-[100dvh] flex flex-col transition-transform md:transition-[width] duration-200 ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"} ${collapsed ? "md:w-[76px]" : "md:w-[264px] 2xl:w-[288px]"} w-[280px] relative`} style={{ background: C.navy }}>
+      <aside aria-label="Navigation de l’administration" className={`fixed inset-y-0 left-0 md:relative md:inset-auto shrink-0 z-40 h-[100dvh] flex flex-col transition-transform md:transition-[width] duration-200 ${mobileOpen ? "visible translate-x-0" : "invisible md:visible -translate-x-full md:translate-x-0"} ${collapsed ? "md:w-[76px]" : "md:w-[264px] 2xl:w-[288px]"} w-[280px]`} style={{ background: C.navy }}>
         <div className="flex items-center gap-3 px-5 h-16 shrink-0" style={{ borderBottom: `1px solid ${C.navyLine}` }}>
           <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 bg-white/10 p-1">
             <img src={logoPath} alt="" className="w-full h-full object-contain" />
