@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesInitialAdministrator, resolveAdminLoginPassword } from "./adminLoginConfig";
+import {
+  INITIAL_ADMIN_ACCOUNT_EMAIL,
+  matchesInitialAdministrator,
+  resolveAdminAccountEmail,
+  resolveAdminLoginEmail,
+  resolveAdminLoginPassword,
+} from "./adminLoginConfig";
 
 test("development admin login uses only its development password", () => {
   assert.equal(resolveAdminLoginPassword({
@@ -23,6 +29,19 @@ test("production admin login keeps its existing password configuration", () => {
     ADMIN_PASSWORD: "production-password",
     DEV_ADMIN_PASSWORD: "development-password",
   }), "production-password");
+});
+
+test("configured administrator sign-in email aliases the protected initial account", () => {
+  const env = {
+    ADMIN_LOGIN_EMAIL: "SomirenUltime@Administrateur.com",
+    NODE_ENV: "development",
+    DEV_ADMIN_PASSWORD: "development-only-example",
+  };
+
+  assert.equal(resolveAdminLoginEmail(env), "somirenultime@administrateur.com");
+  assert.equal(resolveAdminAccountEmail("somirenultime@administrateur.com", env), INITIAL_ADMIN_ACCOUNT_EMAIL);
+  assert.equal(resolveAdminAccountEmail("admin@somiren.local", env), undefined);
+  assert.equal(resolveAdminAccountEmail("someone@example.test", env), "someone@example.test");
 });
 
 test("common sign-in preserves only the original uninitialised administrator credential", () => {

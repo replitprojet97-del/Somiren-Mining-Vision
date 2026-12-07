@@ -1,5 +1,9 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { matchesInitialAdministrator } from "./adminLoginConfig";
+import {
+  INITIAL_ADMIN_ACCOUNT_EMAIL,
+  matchesInitialAdministrator,
+  resolveAdminAccountEmail,
+} from "./adminLoginConfig";
 import { promisify } from "node:util";
 import {
   activityLogsTable,
@@ -38,7 +42,6 @@ const SESSION_ACTIVITY_WRITE_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS = 5;
 const ACCOUNT_LOCK_MS = 15 * 60 * 1000;
 const MAX_CHALLENGE_ATTEMPTS = 5;
-const LEGACY_ADMIN_EMAIL = "admin@somiren.local";
 
 export function sessionCookieOptions(req: Request) {
   const origin = req.get("origin");
@@ -188,10 +191,15 @@ router.post("/auth/login", loginLimiter, async (req, res): Promise<void> => {
     return;
   }
   const email = parsed.data.email.trim().toLowerCase();
+  const accountEmail = resolveAdminAccountEmail(email, process.env);
+  if (!accountEmail) {
+    res.status(401).json({ error: "Identifiants invalides." });
+    return;
+  }
   const now = new Date();
   const outcome = await db.transaction(async (tx) => {
     const [collaborator] = await tx.select().from(collaboratorsTable)
-      .where(and(eq(collaboratorsTable.email, email), eq(collaboratorsTable.isActive, true)))
+      .where(and(eq(collaboratorsTable.email, accountEmail), eq(collaboratorsTable.isActive, true)))
       .for("update").limit(1);
     if (!collaborator) return { status: 401 as const };
     if (collaborator.lockedUntil && collaborator.lockedUntil > now) return { status: 429 as const };
@@ -214,7 +222,7 @@ router.post("/auth/login", loginLimiter, async (req, res): Promise<void> => {
       return { status: 401 as const };
     }
 
-    if (factor?.secretCiphertext && collaborator.email !== LEGACY_ADMIN_EMAIL) {
+    if (factor?.secretCiphertext && collaborator.email !== INITIAL_ADMIN_ACCOUNT_EMAIL) {
       if (!totpEncryptionKey()) return { status: 503 as const };
       if (factor.lockedUntil && factor.lockedUntil > now) return { status: 429 as const };
       const challengeToken = randomBytes(32).toString("base64url");

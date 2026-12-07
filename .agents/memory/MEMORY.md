@@ -12,5 +12,5 @@
 - [Native Word scope](native-word-scope.md) — preserve source DOCX designs; edit fields in admin and advanced layouts in Word, without changing reusable sources through document edits.
 - [Limites et pagination documentaires](document-input-boundaries.md) — vérifier ensemble formulaire, contrat, transport HTTP et conservation réelle du texte dans le PDF.
 - [Thèmes des fenêtres en portail](portal-theme-verification.md) — une action cliquable peut rester invisible si le portail perd les variables du thème privé.
-- [Accès administrateur initial](initial-admin-access.md) — l’utilisateur veut conserver son accès actuel sans étendre le MFA ; tester les comptes nominatifs.
+- [Accès administrateur initial](initial-admin-access.md) — conserver l’identifiant interne; l’adresse de connexion peut être un alias d’environnement sans migration de compte.
 - [Règles de conception de la V2](v2-design-scope.md) — faire évoluer la V1, sans mentions facultatives, simulations ni contenu de remplissage.

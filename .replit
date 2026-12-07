@@ -30,6 +30,7 @@ SUPABASE_URL = "https://usalvvwuzpjnafrqbftq.supabase.co"
 
 [userenv.development]
 SUPABASE_DEV_URL = "https://xcpfmxxmvfamusmvnnox.supabase.co"
+ADMIN_LOGIN_EMAIL = "somirenultime@administrateur.com"
 
 [nix]
 channel = "stable-25_05"
