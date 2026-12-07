@@ -18,6 +18,7 @@ const messagePairs: ReadonlyArray<readonly [french: string, english: string]> = 
   ["Le service d’authentification à deux facteurs est indisponible.", "The two-factor authentication service is unavailable."],
   ["Compte temporairement verrouillé. Réessayez plus tard.", "Account temporarily locked. Please try again later."],
   ["Adresse e-mail ou mot de passe incorrect.", "Incorrect email address or password."],
+  ["Votre compte est suspendu. Contactez l’administration pour rétablir votre accès.", "Your account is suspended. Contact Management to restore your access."],
   ["Code invalide.", "Invalid code."],
   ["Défi de connexion invalide ou expiré.", "Invalid or expired sign-in challenge."],
   ["Code incorrect ou déjà utilisé. Saisissez un nouveau code.", "Incorrect or already-used code. Enter a new code."],

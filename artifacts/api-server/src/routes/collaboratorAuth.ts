@@ -199,10 +199,11 @@ router.post("/auth/login", loginLimiter, async (req, res): Promise<void> => {
   const now = new Date();
   const outcome = await db.transaction(async (tx) => {
     const [collaborator] = await tx.select().from(collaboratorsTable)
-      .where(and(eq(collaboratorsTable.email, accountEmail), eq(collaboratorsTable.isActive, true)))
-      .for("update").limit(1);
+      .where(eq(collaboratorsTable.email, accountEmail)).for("update").limit(1);
     if (!collaborator) return { status: 401 as const };
-    if (collaborator.lockedUntil && collaborator.lockedUntil > now) return { status: 429 as const };
+    if (collaborator.lockedUntil && collaborator.lockedUntil > now) {
+      return collaborator.isActive ? { status: 429 as const } : { status: 401 as const };
+    }
 
     const [factor] = await tx.select().from(collaboratorTwoFactorTable)
       .where(eq(collaboratorTwoFactorTable.collaboratorId, collaborator.id))
@@ -221,6 +222,8 @@ router.post("/auth/login", loginLimiter, async (req, res): Promise<void> => {
       }).where(eq(collaboratorsTable.id, collaborator.id));
       return { status: 401 as const };
     }
+
+    if (!collaborator.isActive) return { status: 401 as const, accountSuspended: true as const };
 
     if (factor?.secretCiphertext && collaborator.email !== INITIAL_ADMIN_ACCOUNT_EMAIL) {
       if (!totpEncryptionKey()) return { status: 503 as const };
@@ -284,6 +287,10 @@ router.post("/auth/login", loginLimiter, async (req, res): Promise<void> => {
     }
     if (outcome.status === 429) {
       res.status(429).json({ error: "Compte temporairement verrouillé. Réessayez plus tard." });
+      return;
+    }
+    if ("accountSuspended" in outcome) {
+      res.status(401).json({ error: "Votre compte est suspendu. Contactez l’administration pour rétablir votre accès." });
       return;
     }
     res.status(401).json({ error: "Adresse e-mail ou mot de passe incorrect." });

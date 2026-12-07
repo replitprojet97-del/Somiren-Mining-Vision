@@ -356,6 +356,23 @@ test("MFA retries retain challenges until success/exhaustion; reset and access c
       body: JSON.stringify({ isActive: false }),
     });
     assert.equal(suspension.status, 200);
+    const wrongPasswordWhileSuspended = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "reset-target@example.test", password: "wrong-password" }),
+    });
+    assert.equal(wrongPasswordWhileSuspended.status, 401);
+    assert.deepEqual(await wrongPasswordWhileSuspended.json(), { error: "Adresse e-mail ou mot de passe incorrect." });
+    const suspendedLogin = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "reset-target@example.test", password: "fixture-new-password-123" }),
+    });
+    assert.equal(suspendedLogin.status, 401);
+    assert.deepEqual(await suspendedLogin.json(), {
+      error: "Votre compte est suspendu. Contactez l’administration pour rétablir votre accès.",
+    });
+    assert.equal(suspendedLogin.headers.get("set-cookie"), null);
     const afterSuspension = await appPool.query(
       `SELECT
          (SELECT count(*)::int FROM collaborator_sessions WHERE collaborator_id = 2) AS sessions,
