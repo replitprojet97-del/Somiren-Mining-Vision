@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { effectiveWorkspacePermissions } from "../lib/messagingPolicy";
 
 export type PrivateUploadKind = "document" | "audio" | "video" | "profile-photo";
 export const MAX_PROFILE_PHOTO_SIZE_BYTES = 5 * 1024 * 1024;
@@ -22,7 +23,10 @@ export function isConfidentialAdminRole(role: string): boolean {
 }
 
 export function canUploadPrivateMessageAudio(actor: { role: string; permissions: string[] }): boolean {
-  return actor.role === "ADMIN" || actor.permissions.includes("USE_INTERNAL_MESSAGING");
+  return actor.role === "ADMIN" || (
+    actor.permissions.includes("workspace:read")
+    && effectiveWorkspacePermissions(actor.role, actor.permissions).includes("USE_INTERNAL_MESSAGING")
+  );
 }
 
 export type AudioMessageMetadata = {

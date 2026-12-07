@@ -366,7 +366,7 @@ function UserEditPanel({ user, availablePermissions, isSaving, onClose, onSave }
           <div className="flex flex-wrap gap-2">
             {availablePermissions.map((p: string) => (
               <label key={p} className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-md cursor-pointer transition-colors" style={{ border: `1px solid ${C.line}`, color: C.inkSoft, background: perms.includes(p) ? C.blueBg : "white" }}>
-                <input type="checkbox" checked={perms.includes(p)} disabled={isSaving} onChange={() => handleTogglePerm(p)} /> {p}
+                <input type="checkbox" checked={perms.includes(p) || (p === "USE_INTERNAL_MESSAGING" && role !== "ADMIN")} disabled={isSaving || (p === "USE_INTERNAL_MESSAGING" && role !== "ADMIN")} onChange={() => handleTogglePerm(p)} /> {p}{p === "USE_INTERNAL_MESSAGING" && role !== "ADMIN" ? " · Inclus" : ""}
               </label>
             ))}
           </div>

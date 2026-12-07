@@ -238,6 +238,7 @@ export const useWorkspaceMessageRecipients = (enabled = true) => {
     queryKey: ["workspace", "message-recipients"],
     queryFn: async () => (await api("/workspace/message-recipients")).departments as { id: number; name: string }[],
     enabled,
+    refetchInterval: POLL,
   });
 };
 

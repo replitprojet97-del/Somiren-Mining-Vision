@@ -1,6 +1,6 @@
 ---
 name: Collaborator workflow requirements
-description: User-defined distinctions for document returns and direct access to arrears details.
+description: User-defined rules for collaborator messaging, document returns and arrears details.
 ---
 
 “Marquer traité” means updating the processing status, not returning a modified file to the Direction. A return must attach the completed or signed file, allow an optional comment, notify the Direction, preserve the original, and show the return date.
@@ -20,3 +20,9 @@ The supplied financial-modal screenshots show production test records filled in 
 **Why:** The user explicitly clarified that these texts were entered côté admin and that the screenshots are a visual reference only.
 
 **How to apply:** Render the selected record’s administrator-supplied content dynamically; change the modal’s access or presentation without changing its data.
+
+All collaborators, including the executive assistant and strategic advisor, can initiate text and voice messages to General Management or an active department without individual admin approval. Collaborators must not message each other. Exchanges remain centralized in administration with the selected recipient visible.
+
+**Why:** The user corrected the proposed colleague-to-colleague messaging scope and explicitly approved default departmental messaging for all collaborators.
+
+**How to apply:** Treat messaging as a built-in collaborator capability, while preserving active-account, workspace access and conversation-ownership checks. Never interpret choosing a department as permission to read other collaborators’ threads.

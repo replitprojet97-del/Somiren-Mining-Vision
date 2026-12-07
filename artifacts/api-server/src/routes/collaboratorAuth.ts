@@ -24,6 +24,7 @@ import {
   totpEncryptionKey,
 } from "../lib/twoFactorCrypto";
 import { parseSessionDevice } from "../lib/session-device";
+import { effectiveWorkspacePermissions } from "../lib/messagingPolicy";
 
 const router: IRouter = Router();
 const scrypt = promisify(scryptCallback);
@@ -91,7 +92,7 @@ function publicProfile(collaborator: typeof collaboratorsTable.$inferSelect) {
     email: collaborator.email,
     fullName: collaborator.fullName,
     role: collaborator.role,
-    permissions: collaborator.permissions,
+    permissions: effectiveWorkspacePermissions(collaborator.role, collaborator.permissions),
     mustChangePassword: collaborator.mustChangePassword,
   };
 }
@@ -154,7 +155,10 @@ export async function getWorkspaceActor(req: Request) {
         lt(collaboratorSessionsTable.lastActiveAt, new Date(now.getTime() - SESSION_ACTIVITY_WRITE_INTERVAL_MS)),
       ));
   }
-  return result?.collaborator;
+  return {
+    ...result.collaborator,
+    permissions: effectiveWorkspacePermissions(result.collaborator.role, result.collaborator.permissions),
+  };
 }
 
 const loginLimiter = rateLimit({

@@ -16,6 +16,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { adminDocumentReturnsRouter } from "./documentReturns";
 import { resolveSenderService } from "../lib/sender-service";
+import { effectiveWorkspacePermissions } from "../lib/messagingPolicy";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { createCollaboratorSession, getWorkspaceActor, hashCollaboratorPassword } from "./collaboratorAuth";
@@ -87,7 +88,7 @@ export async function addAdminActivity(current: Actor, entityType: string, entit
 }
 function validId(raw: string | string[] | undefined) { return idSchema.safeParse(Array.isArray(raw) ? raw[0] : raw); }
 function publicCollaborator(c: typeof collaboratorsTable.$inferSelect) {
-  return { id: c.id, email: c.email, fullName: c.fullName, role: c.role, permissions: c.permissions, isActive: c.isActive, lastLoginAt: c.lastLoginAt, mustChangePassword: c.mustChangePassword, isTemporarilyLocked: Boolean(c.lockedUntil && c.lockedUntil > new Date()) };
+  return { id: c.id, email: c.email, fullName: c.fullName, role: c.role, permissions: effectiveWorkspacePermissions(c.role, c.permissions), isActive: c.isActive, lastLoginAt: c.lastLoginAt, mustChangePassword: c.mustChangePassword, isTemporarilyLocked: Boolean(c.lockedUntil && c.lockedUntil > new Date()) };
 }
 function safePasswordEquals(candidate: string, expected: string): boolean {
   const candidateHash = createHash("sha256").update(candidate).digest();
@@ -168,7 +169,7 @@ router.post("/admin/collaborators", requireUserManager, async (req, res): Promis
       if (!selectedRole || !hasSupportedRolePermissions(selectedRole.permissions, permissions)) {
         return { error: "Unsupported collaborator role", status: 400 };
       }
-      const assignedPermissions = deriveRolePermissions(selectedRole.permissions);
+      const assignedPermissions = effectiveWorkspacePermissions(body.data.role, deriveRolePermissions(selectedRole.permissions));
       if (!canAssignCollaboratorAccess(current.role, selectedRole.label, assignedPermissions)) {
         return { error: "Only an administrator may assign administrator or user-management access", status: 403 };
       }
@@ -265,6 +266,7 @@ router.patch("/admin/collaborators/:id", requireUserManager, async (req, res): P
       return { error: "An administrator cannot suspend or demote itself.", status: 400 };
     }
     const changes: Record<string, unknown> = { ...body.data, updatedAt: new Date() };
+    changes.permissions = effectiveWorkspacePermissions(body.data.role ?? target.role, body.data.permissions ?? target.permissions);
     delete changes.newPassword;
     if (passwordHash) { changes.passwordHash = passwordHash; changes.mustChangePassword = true; }
     const [collaborator] = await tx.update(collaboratorsTable).set(changes as any)
@@ -293,7 +295,10 @@ router.patch("/admin/collaborators/:id", requireUserManager, async (req, res): P
   if ("error" in result) { res.status(result.status ?? 400).json({ error: result.error }); return; }
   res.json({ collaborator: publicCollaborator(result.collaborator!) });
 });
-router.get("/admin/roles", async (_req, res): Promise<void> => { res.json({ roles: await db.select().from(workspaceRolesTable).orderBy(workspaceRolesTable.label), availablePermissions: permissions }); });
+router.get("/admin/roles", async (_req, res): Promise<void> => {
+  const roles = await db.select().from(workspaceRolesTable).orderBy(workspaceRolesTable.label);
+  res.json({ roles: roles.map(role => ({ ...role, permissions: effectiveWorkspacePermissions(role.label, role.permissions) })), availablePermissions: permissions });
+});
 router.patch("/admin/roles/:id", requireAdminPermission("MANAGE_PERMISSIONS"), requireUserManager, async (req, res): Promise<void> => {
   const id = validId(req.params.id); const body = z.object({ label: z.string().trim().min(1).max(120).optional(), permissions: permissionSchema.optional() }).refine(v => Object.keys(v).length > 0).safeParse(req.body);
   if (!id.success || !body.success) { res.status(400).json({ error: "Invalid role update" }); return; }
@@ -318,14 +323,14 @@ router.patch("/admin/roles/:id", requireAdminPermission("MANAGE_PERMISSIONS"), r
         return { error: "Only an administrator may modify roles assigned to user managers.", status: 403 };
       }
     }
-    const nextPermissions = body.data.permissions ?? existing.permissions;
+    const nextPermissions = effectiveWorkspacePermissions(body.data.label ?? existing.label, body.data.permissions ?? existing.permissions);
     if (current.role !== "ADMIN" && addsUserManagementPermissions(existing.permissions, nextPermissions)) {
       return { error: "Only an administrator may assign user-management permissions.", status: 403 };
     }
     if (existing.label === "ADMIN" && (!nextPermissions.includes("MANAGE_USERS") || !nextPermissions.includes("MANAGE_PERMISSIONS"))) {
       return { error: "ADMIN must retain MANAGE_USERS and MANAGE_PERMISSIONS.", status: 400 };
     }
-    const [role] = await tx.update(workspaceRolesTable).set({ ...body.data, updatedAt: new Date() }).where(eq(workspaceRolesTable.id, existing.id)).returning();
+    const [role] = await tx.update(workspaceRolesTable).set({ ...body.data, permissions: nextPermissions, updatedAt: new Date() }).where(eq(workspaceRolesTable.id, existing.id)).returning();
     const collaboratorUpdate: Record<string, unknown> = { permissions: nextPermissions, updatedAt: new Date() };
     if (body.data.label && body.data.label !== existing.label) collaboratorUpdate.role = body.data.label;
     await tx.update(collaboratorsTable).set(collaboratorUpdate as any).where(eq(collaboratorsTable.role, existing.label));

@@ -38,6 +38,10 @@ export default function PermissionsView() {
   return (
     <div className="space-y-5">
       <Feedback error={error} success={success} />
+      <p className="text-[13px]" style={{ color: C.inkSoft }}>
+        La messagerie texte et audio vers la Direction générale et les départements est incluse pour tous les collaborateurs.
+        Elle ne nécessite aucune autorisation individuelle et ne permet pas d’échanges entre collaborateurs.
+      </p>
       {roles.map((r) => (
         <RoleEditor key={r.id} role={r} allPerms={availablePermissions} isEditing={editingId === r.id} onEdit={() => setEditingId(r.id)} onSave={(perms: string[]) => handleUpdate(r.id, perms)} onCancel={() => setEditingId(null)} />
       ))}
@@ -72,14 +76,15 @@ function RoleEditor({ role, allPerms, isEditing, onEdit, onSave, onCancel }: any
       <p className="text-[12.5px] mb-3" style={{ color: C.inkFaint }}>Code: {role.code}</p>
       <div className="flex flex-wrap gap-2">
         {allPerms.map((p: string) => {
-          const has = perms.includes(p);
+          const automatic = p === "USE_INTERNAL_MESSAGING" && ["COLLABORATOR", "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR"].includes(role.label);
+          const has = automatic || perms.includes(p);
           return isEditing ? (
             <label key={p} className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-md cursor-pointer transition-colors" style={{ border: `1px solid ${C.line}`, color: C.inkSoft, background: has ? C.blueBg : "white" }}>
-              <input type="checkbox" checked={has} onChange={() => toggle(p)} /> {p}
+              <input type="checkbox" checked={has} disabled={automatic} onChange={() => toggle(p)} /> {p}{automatic ? " · Inclus" : ""}
             </label>
           ) : (
             <span key={p} className="text-[12px] px-2.5 py-1.5 rounded-md transition-colors" style={{ background: has ? C.greenBg : "#F1F3F5", color: has ? C.green : C.inkFaint }}>
-              {p}
+              {p}{automatic ? " · Inclus" : ""}
             </span>
           );
         })}

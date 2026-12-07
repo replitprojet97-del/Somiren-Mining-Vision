@@ -481,11 +481,6 @@ router.get("/workspace/meetings/:id/video", requirePermission("CAN_USE_VIDEO_CON
   res.json({ url, fileName: asset.fileName, contentType: asset.contentType, expiresIn });
 });
 router.get("/workspace/message-recipients", requirePermission("USE_INTERNAL_MESSAGING"), async (_req, res): Promise<void> => {
-  const current = actor(res);
-  if (current.role !== "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR") {
-    res.status(403).json({ error: "Department messaging is only available to the executive assistant" });
-    return;
-  }
   const departments = await db.select({ id: departmentsTable.id, name: departmentsTable.name })
     .from(departmentsTable)
     .where(eq(departmentsTable.isActive, true))
@@ -500,11 +495,6 @@ router.post("/workspace/conversations", requirePermission("USE_INTERNAL_MESSAGIN
   const body = conversationCreateSchema.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Invalid conversation" }); return; }
   const current = actor(res);
-  const canChooseDepartment = current.role === "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR";
-  if (body.data.recipientDepartmentId != null && !canChooseDepartment) {
-    res.status(403).json({ error: "Department messaging is only available to the executive assistant" });
-    return;
-  }
   const result = await db.transaction(async tx => {
     let recipientName = "Direction générale";
     let recipientDepartmentId: number | null = null;

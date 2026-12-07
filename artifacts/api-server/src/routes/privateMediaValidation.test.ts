@@ -16,9 +16,11 @@ import {
   videoSigningExpirySeconds,
 } from "./privateMediaValidation";
 
-test("private message audio upload requires messaging access or an admin role", () => {
-  assert.equal(canUploadPrivateMessageAudio({ role: "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR", permissions: ["USE_INTERNAL_MESSAGING"] }), true);
+test("private message audio is built in for collaborators with workspace access", () => {
+  assert.equal(canUploadPrivateMessageAudio({ role: "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR", permissions: ["workspace:read"] }), true);
+  assert.equal(canUploadPrivateMessageAudio({ role: "COLLABORATOR", permissions: ["workspace:read"] }), true);
   assert.equal(canUploadPrivateMessageAudio({ role: "COLLABORATOR", permissions: ["workspace:write"] }), false);
+  assert.equal(canUploadPrivateMessageAudio({ role: "UNKNOWN", permissions: ["workspace:read"] }), false);
   assert.equal(canUploadPrivateMessageAudio({ role: "ADMIN", permissions: [] }), true);
 });
 
