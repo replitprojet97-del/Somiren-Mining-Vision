@@ -7,6 +7,7 @@ import type { Lang } from "@/i18n/translations";
 import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 import { toast } from "sonner";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
+import { privateEntry } from "@/lib/private-entry";
 
 const LANGS: { code: Lang; label: string }[] = [
   { code: "fr", label: "FR" },
@@ -189,7 +190,7 @@ export default function Header() {
             {isSignedIn ? (
               <div className="flex flex-col gap-2 w-full max-w-[200px]">
                 <Button
-                  onClick={() => { setMobileMenuOpen(false); setLocation("/espace-collaborateur"); }}
+                  onClick={() => { setMobileMenuOpen(false); setLocation(profile ? privateEntry(profile) : "/sign-in"); }}
                   className="flex gap-2 bg-ochre text-malachite-deep hover:bg-ochre/90 rounded-md w-full font-bold"
                 >
                   <Lock className="w-4 h-4" />
@@ -221,7 +222,7 @@ export default function Header() {
           {isSignedIn ? (
             <div className="flex items-center gap-2">
               <Button
-                onClick={() => setLocation("/espace-collaborateur")}
+                onClick={() => setLocation(profile ? privateEntry(profile) : "/sign-in")}
                 className="flex gap-2 sm-btn-ore rounded-md px-4 font-bold"
               >
                 <Lock className="w-4 h-4" />

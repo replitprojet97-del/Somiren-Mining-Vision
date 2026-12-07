@@ -40,10 +40,13 @@ import type {
   ConversationReadResult,
   ConversationResponse,
   CreateMeetingWithPrivateVideo201,
+  DispatchAdminDocument200,
   DocumentAssignmentInput,
+  DocumentDispatchInput,
   DocumentReturnInput,
   DocumentReturnSuccess,
   FinancialSummaryResponse,
+  GeneratedDocumentSaveInput,
   GetWorkflowSummary200,
   HealthStatus,
   ListDocumentReturns200,
@@ -73,6 +76,7 @@ import type {
   SalaryRecordResult,
   SalaryRecordUpdate,
   SalaryRecordsList,
+  SaveGeneratedAdminDocument201,
   SenderServiceInput,
   SenderServiceResult,
   SenderServiceUpdate,
@@ -133,6 +137,81 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getDispatchAdminDocumentUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/document-management/documents/${id}/dispatch`
+}
+
+export const dispatchAdminDocument = async (id: number,
+    documentDispatchInput: DocumentDispatchInput, options?: Parameters<typeof customFetch>[1]): Promise<DispatchAdminDocument200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<DispatchAdminDocument200>(getDispatchAdminDocumentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(documentDispatchInput)
+  }
+);}
+
+
+
+
+
+export const getDispatchAdminDocumentMutationKey = () => ['dispatchAdminDocument'] as const;
+
+export const getDispatchAdminDocumentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dispatchAdminDocument>>, TError,DispatchAdminDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dispatchAdminDocument>>, TError,DispatchAdminDocumentMutationVariables, TContext> => {
+
+const mutationKey = getDispatchAdminDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dispatchAdminDocument>>, DispatchAdminDocumentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  dispatchAdminDocument(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DispatchAdminDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof dispatchAdminDocument>>>
+    export type DispatchAdminDocumentMutationBody = BodyType<DocumentDispatchInput>
+    export type DispatchAdminDocumentMutationError = ErrorType<void>
+    export type DispatchAdminDocumentMutationVariables = {id: number;data: BodyType<DocumentDispatchInput>}
+
+    export const useDispatchAdminDocument = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dispatchAdminDocument>>, TError,DispatchAdminDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof dispatchAdminDocument>>,
+        TError,
+        DispatchAdminDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDispatchAdminDocumentMutationOptions(options));
+    }
 
 export const getCreateNativeWordTemplateUrl = () => {
 
@@ -436,6 +515,80 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRenderAdminDocumentTemplateMutationOptions(options));
+    }
+
+export const getSaveGeneratedAdminDocumentUrl = () => {
+
+
+
+
+  return `/api/admin/document-management/documents/generated`
+}
+
+export const saveGeneratedAdminDocument = async (generatedDocumentSaveInput: GeneratedDocumentSaveInput, options?: Parameters<typeof customFetch>[1]): Promise<SaveGeneratedAdminDocument201> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<SaveGeneratedAdminDocument201>(getSaveGeneratedAdminDocumentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(generatedDocumentSaveInput)
+  }
+);}
+
+
+
+
+
+export const getSaveGeneratedAdminDocumentMutationKey = () => ['saveGeneratedAdminDocument'] as const;
+
+export const getSaveGeneratedAdminDocumentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveGeneratedAdminDocument>>, TError,SaveGeneratedAdminDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveGeneratedAdminDocument>>, TError,SaveGeneratedAdminDocumentMutationVariables, TContext> => {
+
+const mutationKey = getSaveGeneratedAdminDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveGeneratedAdminDocument>>, SaveGeneratedAdminDocumentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveGeneratedAdminDocument(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveGeneratedAdminDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof saveGeneratedAdminDocument>>>
+    export type SaveGeneratedAdminDocumentMutationBody = BodyType<GeneratedDocumentSaveInput>
+    export type SaveGeneratedAdminDocumentMutationError = ErrorType<void>
+    export type SaveGeneratedAdminDocumentMutationVariables = {data: BodyType<GeneratedDocumentSaveInput>}
+
+    export const useSaveGeneratedAdminDocument = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveGeneratedAdminDocument>>, TError,SaveGeneratedAdminDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveGeneratedAdminDocument>>,
+        TError,
+        SaveGeneratedAdminDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveGeneratedAdminDocumentMutationOptions(options));
     }
 
 export const getDownloadNativeWordCopyPdfUrl = (id: number,) => {

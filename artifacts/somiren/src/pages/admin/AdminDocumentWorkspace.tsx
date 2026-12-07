@@ -14,6 +14,7 @@ import NativeSourceActions, { NativeBadge } from "./word/NativeSourceActions";
 import NativePdfPreview from "./word/NativePdfPreview";
 import LibraryWordActions, { isDocxDocument } from "./word/LibraryWordActions";
 import { fetchBlob, isNativeTemplate, saveBlob, type NativeWord } from "./word/wordApi";
+import DocumentDispatchDialog, { type DispatchDocument } from "./DocumentDispatchDialog";
 
 type FieldType = "text" | "textarea" | "date" | "number" | "currency";
 type Block = { id: string; type: "heading" | "paragraph" | "field" | "signature"; text?: string; fieldId?: string };
@@ -76,6 +77,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   const [templates, setTemplates] = useState<Template[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
+  const [dispatchDocument, setDispatchDocument] = useState<DispatchDocument | null>(null);
   const [cases, setCases] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,8 +109,8 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
         api.get("/admin/document-management/departments"),
         api.get("/admin/document-management/templates"),
         api.get("/admin/document-management/documents"),
-        api.get("/admin/cases").catch(() => ({ cases: [] })),
-        api.get("/admin/tasks").catch(() => ({ tasks: [] })),
+        api.get("/admin/cases"),
+        api.get("/admin/tasks"),
       ]);
       setDepartments(rows(d, ["departments"]));
       setTemplates(rows(t, ["templates"]));
@@ -122,6 +124,10 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   const currentTemplate = templates.find(t => t.id === Number(selectedId));
+  const draftCharacterCount = Object.values(draft.values).reduce((total, value) => total + value.length, 0);
+  const oversizedField = currentTemplate?.definition.fields.find(field => (draft.values[field.id]?.length ?? 0) > 50000);
+  const draftSizeError = oversizedField ? `Le champ « ${oversizedField.label} » dépasse 50 000 caractères. Votre texte est conservé : répartissez-le dans plusieurs champs ou documents.`
+    : draftCharacterCount > 250000 ? "Le document dépasse 250 000 caractères au total. Votre texte est conservé : répartissez-le dans plusieurs documents." : "";
   const activeDepartments = departments.filter(d => d.isActive);
   const compatibleTemplates = templates.filter(t => t.isActive && (
     !t.departmentIds?.length ||
@@ -134,7 +140,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
       .filter(Boolean).join(" ").toLocaleLowerCase("fr");
     return searchable.includes(search.toLocaleLowerCase("fr"));
   }), [documents, search]);
-  const setDraftValue = (key: keyof Draft, value: any) => { setDraft(d => ({ ...d, [key]: value })); setDraftDirty(true); };
+  const setDraftValue = (key: keyof Draft, value: any) => { setDraft(d => ({ ...d, [key]: value })); setDraftDirty(true); setError(""); setNotice(""); };
   const chooseTemplate = (id: number | "") => {
     if (draftDirty && !window.confirm("Remplacer le brouillon actuel par les métadonnées du modèle sélectionné ? Les valeurs déjà saisies seront perdues.")) return;
     setSelectedId(id);
@@ -204,6 +210,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   };
 
   const renderDocument = async () => {
+    if (draftSizeError) { setError(draftSizeError); return; }
     if (!currentTemplate) { setError("Sélectionnez un modèle avant de générer le document."); return; }
     if (!draft.title.trim()) { setError("Le titre du document est obligatoire."); return; }
     if (!draft.departmentId) { setError("Sélectionnez un service destinataire."); return; }
@@ -230,6 +237,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   };
 
   const downloadNativePdf = async () => {
+    if (draftSizeError) { setError(draftSizeError); return; }
     if (!currentTemplate) return;
     if (!draft.title.trim() || !draft.departmentId) { setError("Saisissez un titre et sélectionnez un service destinataire."); return; }
     if (currentTemplate.definition.fields.some(field => field.required && !String(draft.values[field.id] || "").trim())) {
@@ -244,6 +252,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   };
 
   const saveGenerated = async () => {
+    if (draftSizeError) { setError(draftSizeError); return; }
     if (!currentTemplate) { setError("Sélectionnez un modèle avant d’enregistrer."); return; }
     if (!draft.title.trim() || !draft.departmentId) { setError("Saisissez un titre et sélectionnez un service destinataire."); return; }
     if (currentTemplate.definition.fields.some(field => field.required && !String(draft.values[field.id] || "").trim())) {
@@ -251,7 +260,8 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
     }
     setBusyId("generated"); setError(""); setNotice("");
     try {
-      const response = await fetch(`${getApiBase()}/admin/document-management/templates/${currentTemplate.id}/render`, {
+      const outputFormat = currentTemplate.outputFormat === "xlsx" ? "xlsx" : "pdf";
+      const response = await fetch(`${getApiBase()}/admin/document-management/templates/${currentTemplate.id}/render${outputFormat === "pdf" ? "?format=pdf" : ""}`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft),
       });
       if (!response.ok) {
@@ -260,10 +270,11 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
         throw new Error(failure?.error || `La génération a échoué (HTTP ${response.status}).`);
       }
       const blob = await response.blob();
-      const file = new File([blob], safeFileName(draft.title, currentTemplate.outputFormat), { type: blob.type });
+      const file = new File([blob], safeFileName(draft.title, outputFormat), { type: blob.type });
       const assetId = await uploadPrivateFile(file, "document", file.name);
-      await api.post("/admin/document-management/documents/generated", { assetId, templateId: currentTemplate.id, draft });
-      setNotice("Document enregistré dans la bibliothèque."); await refresh();
+      const saved = await api.post("/admin/document-management/documents/generated", { assetId, templateId: currentTemplate.id, outputFormat, draft });
+      setNotice("Document enregistré. Vérifiez le fichier final, puis choisissez ses destinataires et le travail associé.");
+      setDraftDirty(false); setDispatchDocument(saved.document); await refresh();
     } catch (e) { setError(errorText(e)); }
     finally { setBusyId(null); }
   };
@@ -322,7 +333,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
     !draft.departmentId ? "Sélectionnez le service destinataire pour générer l’aperçu réel." :
     !selectedDepartment?.isActive ? "Le service sélectionné est désactivé : aperçu indisponible." :
     currentTemplate.departmentIds?.length && !currentTemplate.departmentIds.includes(Number(draft.departmentId)) ? "Ce modèle n’est pas associé au service sélectionné." :
-    !currentTemplate.isActive ? "Ce modèle est inactif : aperçu indisponible." : "";
+    !currentTemplate.isActive ? "Ce modèle est inactif : aperçu indisponible." : draftSizeError;
 
   if (loading) return <div className="space-y-4" aria-label="Chargement de l’espace documentaire">
     <div className="h-9 w-64 animate-pulse rounded" style={{ background: "#E4E9ED" }} />
@@ -384,19 +395,21 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
           {currentTemplate && <div className="mt-6 space-y-4">
             <h3 className="text-sm font-semibold" style={{ color: C.navy }}>Informations du modèle</h3>
             {currentTemplate.definition.fields.map(field => <Field key={field.id} label={`${field.label}${field.required ? " *" : ""}`}>
-              {field.type === "textarea" ? <Textarea aria-label={field.label} rows={3} required={field.required} value={draft.values[field.id] || ""} onChange={(e: any) => { const values = { ...draft.values, [field.id]: e.target.value }; setDraftValue("values", values); }} /> :
-                <Input aria-label={field.label} type={field.type === "date" ? "date" : field.type === "number" || field.type === "currency" ? "number" : "text"} required={field.required} value={draft.values[field.id] || ""} onChange={(e: any) => { const values = { ...draft.values, [field.id]: e.target.value }; setDraftValue("values", values); }} />}
+                {field.type === "textarea" ? <Textarea id={`draft-field-${field.id}`} aria-describedby={`draft-count-${field.id}`} aria-label={field.label} aria-invalid={(draft.values[field.id]?.length ?? 0) > 50000 || undefined} rows={5} required={field.required} value={draft.values[field.id] || ""} onChange={(e: any) => { const values = { ...draft.values, [field.id]: e.target.value }; setDraftValue("values", values); }} /> :
+                  <Input id={`draft-field-${field.id}`} aria-describedby={`draft-count-${field.id}`} aria-label={field.label} type={field.type === "date" ? "date" : field.type === "number" || field.type === "currency" ? "number" : "text"} required={field.required} value={draft.values[field.id] || ""} onChange={(e: any) => { const values = { ...draft.values, [field.id]: e.target.value }; setDraftValue("values", values); }} />}
+                <p id={`draft-count-${field.id}`} className="mt-1 text-right text-xs" style={{ color: (draft.values[field.id]?.length ?? 0) > 50000 ? C.red : C.inkSoft }}>{(draft.values[field.id]?.length ?? 0).toLocaleString("fr-FR")} / 50 000 caractères</p>
             </Field>)}
+            {draftSizeError && <p role="alert" className="text-sm" style={{ color: C.red }}>{draftSizeError}</p>}
             {!currentTemplate.definition.fields.length && <p className="text-sm" style={{ color: C.inkFaint }}>Ce modèle ne comporte aucun champ dynamique.</p>}
           </div>}
           <div className="mt-6 flex flex-wrap justify-end gap-2 border-t pt-4" style={{ borderColor: C.line }}>
             <ControlButton icon={Download} disabled={!currentTemplate || !!busyId} onClick={renderDocument}>{busyId === "render" ? "Génération…" : currentNative ? "Télécharger le DOCX" : "Générer et télécharger"}</ControlButton>
-            {currentNative && <ControlButton icon={Download} disabled={!!busyId} onClick={downloadNativePdf}>{busyId === "render-pdf" ? "Conversion…" : "Télécharger le PDF"}</ControlButton>}
-            <PrimaryBtn icon={Save} disabled={!currentTemplate || !!busyId} onClick={saveGenerated}>{busyId === "generated" ? "Enregistrement…" : "Enregistrer dans la bibliothèque"}</PrimaryBtn>
+            {currentTemplate && currentTemplate.outputFormat !== "xlsx" && <ControlButton icon={Download} disabled={!!busyId} onClick={downloadNativePdf}>{busyId === "render-pdf" ? "Génération…" : "Télécharger le PDF"}</ControlButton>}
+            <PrimaryBtn icon={Save} disabled={!currentTemplate || !!busyId} onClick={saveGenerated}>{busyId === "generated" ? "Enregistrement…" : "Enregistrer et préparer l’attribution"}</PrimaryBtn>
           </div>
         </SectionCard>
       </div>
-      {currentTemplate && currentNative ? <NativePdfPreview templateId={currentTemplate.id} draft={draft} blockedReason={nativePreviewBlocked} /> : <section className="min-w-0 rounded-lg border bg-white" style={{ borderColor: C.line }} aria-live="polite">
+      {currentTemplate && currentTemplate.outputFormat !== "xlsx" ? <NativePdfPreview templateId={currentTemplate.id} draft={draft} blockedReason={nativePreviewBlocked} native={currentNative} /> : <section className="min-w-0 rounded-lg border bg-white" style={{ borderColor: C.line }} aria-live="polite">
         <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: C.line }}><div><p className="text-[10px] font-bold uppercase tracking-[.17em]" style={{ color: C.accent }}>APERÇU DOCUMENTAIRE</p><h2 className="mt-1 text-[15px] font-semibold" style={{ color: C.navy }}>Papier à en-tête SOMIREN</h2><p className="mt-1 text-[11px]" style={{ color: C.inkSoft }}>Contenu actualisé pendant la saisie · pagination définitive dans le fichier exporté.</p></div><Pill tone="info">{currentTemplate?.outputFormat?.toUpperCase() || "AUCUN MODÈLE"}</Pill></div>
         <div className="max-h-[75vh] overflow-auto bg-[#E9EEF4] p-3 sm:p-5">
           {!currentTemplate ? <div className="py-10 text-center"><FileText className="mx-auto mb-3" size={28} style={{ color: C.inkFaint }} /><p className="text-sm" style={{ color: C.inkSoft }}>L’aperçu suivra la définition du modèle sélectionné.</p></div> :
@@ -485,11 +498,12 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
         {!filteredDocs.length ? <EmptyMessage title={documents.length ? "Aucun résultat" : "La bibliothèque est vide"} detail={documents.length ? "Essayez un autre terme de recherche." : "Les fichiers importés et documents générés apparaîtront ici."} /> :
           <div className="divide-y" style={{ borderColor: C.line }}>{filteredDocs.map(doc => <div key={doc.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-3"><div className="rounded-md p-2" style={{ color: C.navy, background: "#EFF3F6" }}><FileText size={18} /></div><div className="min-w-0"><h3 className="break-words font-semibold" style={{ color: C.ink }}>{doc.title || doc.fileName || "Document sans titre"}</h3><p className="mt-1 text-xs" style={{ color: C.inkSoft }}>{[doc.reference, doc.category, doc.department?.name, doc.case?.title, doc.author?.fullName, doc.format || doc.fileName, doc.createdAt && new Date(doc.createdAt).toLocaleDateString("fr-FR")].filter(Boolean).join(" · ")}</p></div></div>
-             <div className="flex flex-wrap gap-2"><ControlButton icon={Eye} disabled={busyId === `preview-${doc.id}` || (!doc.assetId && !doc.manualContent)} onClick={() => openDocumentPreview(doc)}>Aperçu</ControlButton><ControlButton icon={Download} disabled={!doc.assetId || busyId === `download-${doc.id}`} onClick={() => downloadDocument(doc)}>Télécharger</ControlButton><ControlButton icon={FileText} disabled={!doc.assetId || busyId === `open-${doc.id}`} onClick={() => openDocument(doc)}>Ouvrir</ControlButton>{isDocxDocument(doc) && <LibraryWordActions doc={doc} api={api} onError={setError} onDone={async message => { setNotice(message); await refresh(); }} />}</div>
+            <div className="flex flex-wrap gap-2"><ControlButton icon={Send} disabled={!doc.assetId && !doc.manualContent} onClick={() => setDispatchDocument(doc)}>Attribuer avec une tâche</ControlButton><ControlButton icon={Eye} disabled={busyId === `preview-${doc.id}` || (!doc.assetId && !doc.manualContent)} onClick={() => openDocumentPreview(doc)}>Aperçu</ControlButton><ControlButton icon={Download} disabled={!doc.assetId || busyId === `download-${doc.id}`} onClick={() => downloadDocument(doc)}>Télécharger</ControlButton><ControlButton icon={FileText} disabled={!doc.assetId || busyId === `open-${doc.id}`} onClick={() => openDocument(doc)}>Ouvrir</ControlButton>{isDocxDocument(doc) && <LibraryWordActions doc={doc} api={api} onError={setError} onDone={async message => { setNotice(message); await refresh(); }} />}</div>
           </div>)}</div>}
       </SectionCard>
     </div>}
 
+    {dispatchDocument && <DocumentDispatchDialog document={dispatchDocument} onClose={() => setDispatchDocument(null)} onSent={message => { setDispatchDocument(null); setNotice(message); void refresh(); }} />}
     {templateForm && <Modal title={templateForm.id ? "Modifier le modèle" : "Créer un modèle"} onClose={() => setTemplateForm(null)}>
       <TemplateEditor template={templateForm} departments={departments} onChange={setTemplateForm} onSave={saveTemplate} saving={saving} />
     </Modal>}

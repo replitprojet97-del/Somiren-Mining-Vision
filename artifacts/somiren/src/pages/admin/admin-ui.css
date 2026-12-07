@@ -1,0 +1,79 @@
+/* SOMIREN — administration privée : chrome partagé, contrôles, réactions */
+.adm-root {
+  --adm-navy: #0E2233;
+  --adm-accent: #8C3B33;
+  --adm-line: #DFE4E8;
+  --adm-ink: #1B242C;
+  --adm-focus: 0 0 0 3px rgba(140, 59, 51, .28);
+  font-feature-settings: "tnum" 1;
+}
+
+/* Boutons */
+.adm-btn { transition: background-color .15s ease, box-shadow .15s ease, transform .12s ease, color .15s ease, border-color .15s ease; }
+.adm-btn:active:not(:disabled) { transform: translateY(1px); }
+.adm-btn:focus-visible { outline: none; box-shadow: var(--adm-focus); }
+.adm-btn:disabled { opacity: .45; cursor: not-allowed; }
+.adm-btn-primary { background: var(--adm-navy); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18); }
+.adm-btn-primary:hover:not(:disabled) { background: #16324A; }
+.adm-btn-ghost { background: #fff; color: var(--adm-ink); border: 1px solid var(--adm-line); }
+.adm-btn-ghost:hover:not(:disabled) { background: #F5F1EF; border-color: #CBB5AF; }
+.adm-btn-danger { color: #B3432E; }
+.adm-btn-danger:hover:not(:disabled) { background: #FBEAE6; border-color: #E5B4A8; }
+
+/* Champs */
+.adm-input { border: 1px solid #CFD6DC; color: var(--adm-ink); outline: none; transition: border-color .15s ease, box-shadow .15s ease; }
+.adm-input:hover:not(:disabled) { border-color: #A9B5BE; }
+.adm-input:focus { border-color: var(--adm-accent); box-shadow: var(--adm-focus); }
+.adm-input:disabled { background: #F3F5F6; color: #8A98A2; cursor: not-allowed; }
+.adm-input[aria-invalid="true"], .adm-input:user-invalid { border-color: #B3432E; }
+.adm-input::placeholder { color: #8A98A2; }
+.adm-input[type="file"] { padding: .35rem; }
+.adm-input[type="file"]::file-selector-button {
+  margin-right: .75rem; border: 1px solid var(--adm-line); border-radius: .3rem;
+  background: #F5F1EF; color: var(--adm-ink); padding: .3rem .7rem; font-weight: 600; cursor: pointer;
+}
+
+/* Tous les éléments interactifs du shell : focus clavier visible */
+.adm-root :where(button, a, [role="menuitem"], input[type="checkbox"], summary):focus-visible {
+  outline: 2px solid var(--adm-accent); outline-offset: 2px; border-radius: .35rem;
+}
+.adm-root input[type="checkbox"] { accent-color: var(--adm-accent); width: 15px; height: 15px; }
+
+/* Cartes, états */
+.adm-card { box-shadow: 0 1px 2px rgba(14, 34, 51, .04); }
+.adm-card-title { letter-spacing: -.005em; }
+.adm-empty { background: repeating-linear-gradient(135deg, transparent 0 10px, rgba(14,34,51,.025) 10px 11px); border: 1px dashed var(--adm-line); }
+.adm-skeleton { background: linear-gradient(90deg, #ECEFF1 0%, #F6F7F8 50%, #ECEFF1 100%); background-size: 200% 100%; animation: adm-shimmer 1.3s ease-in-out infinite; }
+@keyframes adm-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.adm-rise { animation: adm-rise .22s ease-out both; }
+@keyframes adm-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Navigation latérale */
+.adm-nav-item { transition: background-color .15s ease, color .15s ease; }
+.adm-nav-item:hover { background: rgba(255,255,255,.06); color: #fff !important; }
+.adm-nav-item:focus-visible { outline: 2px solid #E2B7AE !important; outline-offset: -2px; }
+
+/* Menu profil */
+.adm-menu { animation: adm-rise .16s ease-out both; box-shadow: 0 14px 34px -12px rgba(14,34,51,.35); }
+.adm-menu-item { transition: background-color .12s ease; }
+.adm-menu-item:hover, .adm-menu-item:focus-visible { background: #F5F1EF; outline: none; }
+
+/* Grand écran : plus de largeur utile et une lecture plus confortable */
+.adm-content { max-width: 1240px; }
+@media (min-width: 1600px) { .adm-content { max-width: 1480px; } }
+@media (min-width: 2200px) {
+  .adm-content { max-width: 1760px; }
+  .adm-root .adm-card-title { font-size: 16.5px; }
+  .adm-root main { font-size: 15px; }
+}
+
+/* Mobile : cibles tactiles confortables */
+@media (max-width: 767px) {
+  .adm-btn { min-height: 42px; }
+  .adm-input { min-height: 44px; font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-rise, .adm-menu, .adm-skeleton { animation: none !important; }
+  .adm-btn:active:not(:disabled) { transform: none; }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { C, SectionCard, Field, Select } from "./shared";
+import { C, SectionCard, Field, Select, SkeletonRows, EmptyState } from "./shared";
 import { useAdminApi } from "./api";
 import SalaryEditor from "./SalaryEditor";
 import ArrearsEditor from "./ArrearsEditor";
@@ -22,9 +22,9 @@ export default function PayrollView() {
   return (
     <div className="space-y-4">
       <SectionCard title="Paie & Arriérés">
-        {loading ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement…</p>
+        {loading ? <SkeletonRows rows={3} />
           : error ? <p className="text-sm" style={{ color: C.red }} role="alert">{error} <button className="underline" onClick={load}>Réessayer</button></p>
-          : !users.length ? <p className="text-sm" style={{ color: C.inkSoft }}>Aucun collaborateur.</p>
+          : !users.length ? <EmptyState title="Aucun collaborateur" hint="Ajoutez un collaborateur depuis « Collaborateurs » pour gérer sa paie." />
           : <Field label="Collaborateur">
               <Select value={sel} onChange={(e: any) => setSel(e.target.value)} data-testid="select-payroll-user">
                 <option value="">Sélectionner...</option>

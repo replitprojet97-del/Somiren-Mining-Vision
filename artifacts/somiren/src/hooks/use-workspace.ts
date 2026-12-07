@@ -445,9 +445,10 @@ export const useAdminSendMessage = (id?: string | null) => {
   });
 };
 
-export const useAdminNotifications = () =>
+export const useAdminNotifications = (enabled = true) =>
   useQuery({
     queryKey: ["admin", "notifications"],
+    enabled,
     queryFn: async () => (await mediaRequest<any>("/admin/notifications")).notifications as any[],
     refetchInterval: POLL,
   });

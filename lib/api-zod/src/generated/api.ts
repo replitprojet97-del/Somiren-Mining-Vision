@@ -8,6 +8,53 @@
 import * as zod from 'zod';
 
 
+
+
+
+export const DispatchAdminDocumentParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+
+
+
+export const dispatchAdminDocumentBodyRecipientsMax = 20;
+
+export const dispatchAdminDocumentBodyInstructionMax = 5000;
+
+export const dispatchAdminDocumentBodyNewTaskTitleMax = 300;
+
+export const dispatchAdminDocumentBodyNewTaskDescriptionMax = 5000;
+
+
+
+export const DispatchAdminDocumentBody = zod.object({
+  "requestId": zod.string().uuid(),
+  "expectedAssetId": zod.string().uuid().nullable(),
+  "recipients": zod.array(zod.object({
+  "collaboratorId": zod.number().int().min(1),
+  "caseId": zod.number().int().min(1).nullish(),
+  "taskId": zod.number().int().min(1).nullish()
+})).min(1).max(dispatchAdminDocumentBodyRecipientsMax),
+  "instruction": zod.string().max(dispatchAdminDocumentBodyInstructionMax),
+  "newTask": zod.object({
+  "title": zod.string().min(1).max(dispatchAdminDocumentBodyNewTaskTitleMax),
+  "description": zod.string().max(dispatchAdminDocumentBodyNewTaskDescriptionMax).optional(),
+  "dueAt": zod.coerce.date().nullish(),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']).optional()
+}).optional()
+})
+
+export const DispatchAdminDocumentResponse = zod.object({
+  "deliveries": zod.array(zod.object({
+  "collaboratorId": zod.number().int(),
+  "documentId": zod.number().int(),
+  "assignmentId": zod.number().int(),
+  "taskId": zod.number().int().nullable()
+}))
+})
+
+
 export const createNativeWordTemplateBodyTitleMax = 180;
 
 export const createNativeWordTemplateBodyCategoryMax = 80;
@@ -72,8 +119,8 @@ export const ReplaceNativeWordSourceResponse = zod.object({
 
 
 export const RenderAdminDocumentTemplateQueryParams = zod.object({
-  "format": zod.enum(['docx', 'pdf']).optional().describe('Optional native Word output format; structured templates retain their configured format'),
-  "preview": zod.enum(['1']).optional().describe('Native Word PDF preview may contain unfilled fields; department authorization still applies')
+  "format": zod.enum(['docx', 'pdf']).optional().describe('Word templates can produce PDF; spreadsheets retain XLSX output'),
+  "preview": zod.enum(['1']).optional().describe('PDF preview may contain unfilled fields; department authorization still applies')
 })
 
 export const renderAdminDocumentTemplateBodyTitleMax = 300;
@@ -98,7 +145,7 @@ export const renderAdminDocumentTemplateBodyCaseIdDefault = null;
 
 export const renderAdminDocumentTemplateBodyTaskIdDefault = null;
 
-export const renderAdminDocumentTemplateBodyValuesMaxOne = 10000;
+export const renderAdminDocumentTemplateBodyValuesMaxOne = 50000;
 
 
 
@@ -116,6 +163,56 @@ export const RenderAdminDocumentTemplateBody = zod.object({
 })
 
 export const RenderAdminDocumentTemplateResponse = zod.unknown()
+
+
+
+export const saveGeneratedAdminDocumentBodyDraftTitleMax = 300;
+
+export const saveGeneratedAdminDocumentBodyDraftReferenceDefault = ``;
+export const saveGeneratedAdminDocumentBodyDraftReferenceMax = 120;
+
+export const saveGeneratedAdminDocumentBodyDraftRecipientDefault = ``;
+export const saveGeneratedAdminDocumentBodyDraftRecipientMax = 300;
+
+export const saveGeneratedAdminDocumentBodyDraftSubjectDefault = ``;
+export const saveGeneratedAdminDocumentBodyDraftSubjectMax = 500;
+
+export const saveGeneratedAdminDocumentBodyDraftSignatoryDefault = ``;
+export const saveGeneratedAdminDocumentBodyDraftSignatoryMax = 300;
+
+export const saveGeneratedAdminDocumentBodyDraftDocumentDateDefault = ``;
+export const saveGeneratedAdminDocumentBodyDraftDocumentDateMax = 40;
+
+
+export const saveGeneratedAdminDocumentBodyDraftCaseIdDefault = null;
+
+export const saveGeneratedAdminDocumentBodyDraftTaskIdDefault = null;
+
+export const saveGeneratedAdminDocumentBodyDraftValuesMaxOne = 50000;
+
+
+
+export const SaveGeneratedAdminDocumentBody = zod.object({
+  "assetId": zod.string().uuid(),
+  "templateId": zod.number().int().min(1),
+  "outputFormat": zod.enum(['pdf', 'docx', 'xlsx']).optional(),
+  "draft": zod.object({
+  "title": zod.string().min(1).max(saveGeneratedAdminDocumentBodyDraftTitleMax),
+  "reference": zod.string().max(saveGeneratedAdminDocumentBodyDraftReferenceMax).default(saveGeneratedAdminDocumentBodyDraftReferenceDefault),
+  "recipient": zod.string().max(saveGeneratedAdminDocumentBodyDraftRecipientMax).default(saveGeneratedAdminDocumentBodyDraftRecipientDefault),
+  "subject": zod.string().max(saveGeneratedAdminDocumentBodyDraftSubjectMax).default(saveGeneratedAdminDocumentBodyDraftSubjectDefault),
+  "signatory": zod.string().max(saveGeneratedAdminDocumentBodyDraftSignatoryMax).default(saveGeneratedAdminDocumentBodyDraftSignatoryDefault),
+  "documentDate": zod.string().max(saveGeneratedAdminDocumentBodyDraftDocumentDateMax).default(saveGeneratedAdminDocumentBodyDraftDocumentDateDefault),
+  "departmentId": zod.number().int().min(1),
+  "caseId": zod.number().int().min(1).nullish().default(saveGeneratedAdminDocumentBodyDraftCaseIdDefault),
+  "taskId": zod.number().int().min(1).nullish().default(saveGeneratedAdminDocumentBodyDraftTaskIdDefault),
+  "values": zod.record(zod.string(), zod.string().max(saveGeneratedAdminDocumentBodyDraftValuesMaxOne)).optional()
+})
+})
+
+export const SaveGeneratedAdminDocumentResponse = zod.object({
+  "document": zod.record(zod.string(), zod.unknown())
+})
 
 
 

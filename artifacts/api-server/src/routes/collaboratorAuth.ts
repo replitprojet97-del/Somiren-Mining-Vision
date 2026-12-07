@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { matchesInitialAdministrator } from "./adminLoginConfig";
 import { promisify } from "node:util";
 import {
   activityLogsTable,
@@ -200,7 +201,7 @@ router.post("/auth/login", loginLimiter, async (req, res): Promise<void> => {
       .for("update").limit(1);
     const valid = collaborator.passwordHash
       ? await verifyCollaboratorPassword(parsed.data.password, collaborator.passwordHash)
-      : false;
+      : matchesInitialAdministrator(collaborator, parsed.data.password, process.env);
     if (!valid) {
       const failures = collaborator.failedLoginAttempts + 1;
       await tx.update(collaboratorsTable).set({

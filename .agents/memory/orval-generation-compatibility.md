@@ -14,3 +14,9 @@ Operations with both path and query parameters can also produce a name collision
 **Why:** The generator uses the same `*Params` export name for those two different outputs, which breaks the shared barrel even when generation itself succeeds.
 
 **How to apply:** Address the conflict in the generator configuration, not generated files. If omitting a redundant generated path validator, retain explicit runtime path validation in the route.
+
+Use named component schemas for JSON request bodies rather than inline operation-body schemas.
+
+**Why:** Inline bodies can produce an identically named TypeScript body type and Zod body validator. Re-exporting both generated modules through this workspace's shared barrel then fails, even though generation succeeds.
+
+**How to apply:** Reference a distinct named component from the request body, regenerate, and check the shared library build; do not hand-edit generated exports.

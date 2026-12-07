@@ -439,10 +439,10 @@
 
 .sr-rail { position: static; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .sr-shortcuts { min-height: 150px; }
-.sr-shortcut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; }
+.sr-shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 10px 12px 12px; }
 .sr-shortcut-grid button { min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid #e2dccd; border-radius: 6px; color: #1d3a2f; background: var(--sr-card); text-align: left; }
 .sr-shortcut-grid button svg { width: 20px; height: 20px; flex: none; }
-.sr-shortcut-grid span { font-size: 14px; line-height: 1.3; }
+.sr-shortcut-grid span { font-size: 14px; line-height: 1.3; min-width: 0; overflow-wrap: normal; hyphens: none; }
 .sr-notifications { min-height: 200px; }
 .sr-notifications > header > div > svg { color: #a26a14; }
 .sr-notification { position: relative; width: 100%; min-height: 64px; display: flex; align-items: flex-start; gap: 10px; padding: 10px 24px 10px 12px; border: 0; border-bottom: 1px solid #ece6d8; background: var(--sr-card); text-align: left; }
@@ -545,3 +545,12 @@
   .sr-stat, .sr-nav-item { transition: none; }
   .sr-stat:hover { transform: none; }
 }
+
+/* Harmonisation avec l'administration : réactions et focus clavier */
+.sr-nav-item { transition: background-color .15s ease, color .15s ease; }
+.sr-nav-item:focus-visible, .sr-shortcut-grid button:focus-visible { outline: 2px solid hsl(38 68% 48%); outline-offset: 2px; }
+.sr-shortcut-grid button { transition: border-color .15s ease, background-color .15s ease, transform .12s ease; }
+.sr-shortcut-grid button:hover { border-color: hsl(38 68% 48% / .6); background: hsl(42 36% 95%); }
+.sr-shortcut-grid button:active { transform: translateY(1px); }
+.sr-route-page input[type="file"]::file-selector-button { margin-right: .75rem; border: 1px solid #e2dccd; border-radius: 6px; background: hsl(42 36% 95%); color: #1d3a2f; padding: .3rem .7rem; font-weight: 600; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .sr-shortcut-grid button:active { transform: none; } }

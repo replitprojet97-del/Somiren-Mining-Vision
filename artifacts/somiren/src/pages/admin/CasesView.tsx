@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Plus, Save, X } from "lucide-react";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field, SkeletonRows, EmptyState } from "./shared";
 import { useAdminApi } from "./api";
 import { Link, useSearch } from "wouter";
 import WorkflowPanel from "@/components/workflow/WorkflowPanel";
@@ -80,7 +80,7 @@ export default function CasesView() {
         )}
 
         {focusedId && <Link href="/admin?view=cases" className="block text-sm underline mb-3">Voir tous les dossiers</Link>}
-        {loading && !cases.length ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement...</p> : cases.length === 0 ? <p className="text-sm" style={{ color: C.inkSoft }}>Aucun dossier trouvé.</p> : (
+        {loading && !cases.length ? <SkeletonRows /> : cases.length === 0 ? <EmptyState title="Aucun dossier" hint="Les dossiers assignés aux collaborateurs apparaîtront ici." /> : (
           <div className="space-y-3">
             {cases.filter(item => !focusedId || String(item.case.id) === focusedId).map((item) => {
               const c = item.case;

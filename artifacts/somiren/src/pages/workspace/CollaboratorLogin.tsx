@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, Loader2, LockKeyhole } from "lucide-react";
-import { Link, Redirect, useLocation } from "wouter";
+import { Link, Redirect } from "wouter";
 import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
 import heroImg from "@/assets/hero.png";
+import { privateEntry } from "@/lib/private-entry";
 
 function localizeLoginError(message: string, lang: "fr" | "en"): string {
   const localized = localizeApiMessage(message, lang);
@@ -33,7 +34,6 @@ function localizeLoginError(message: string, lang: "fr" | "en"): string {
 export default function CollaboratorLogin() {
   const { profile, isLoading, login, verifyTwoFactor, cancelTwoFactor } = useWorkspaceAuth();
   const { lang, setLang, w } = useWorkspaceLocale();
-  const [, setLocation] = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [twoFactorRequired, setTwoFactorRequired] = useState(false);
@@ -42,7 +42,7 @@ export default function CollaboratorLogin() {
   const [retryLogin, setRetryLogin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  if (!isLoading && profile) return <Redirect to="/espace-collaborateur" />;
+  if (!isLoading && profile) return <Redirect to={privateEntry(profile)} />;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -57,7 +57,6 @@ export default function CollaboratorLogin() {
         setTwoFactorRequired(true);
       } else {
         setPassword("");
-        setLocation("/espace-collaborateur");
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : w("Connexion impossible.", "Unable to sign in."));
@@ -74,7 +73,6 @@ export default function CollaboratorLogin() {
     try {
       await verifyTwoFactor(code.trim());
       setCode("");
-      setLocation("/espace-collaborateur");
     } catch (caught) {
       const status = (caught as { status?: number })?.status;
       const message = caught instanceof Error ? caught.message : w("Vérification impossible.", "Verification failed.");
@@ -139,7 +137,7 @@ export default function CollaboratorLogin() {
         </Link>
         <div className="relative max-w-md">
           <span className="sm-eyebrow sm-light">{w("Accès confidentiel", "Confidential access")}</span>
-          <p className="sm-display mt-5 text-5xl">{w("Espace Collaborateur", "Collaborator workspace")}</p>
+          <p className="sm-display mt-5 text-5xl">{w("Espace de travail", "Workspace")}</p>
           <p className="mt-5 text-limestone/75">{w("Connexion réservée aux comptes créés par la Direction.", "Sign-in is limited to accounts created by Management.")}</p>
         </div>
       </aside>
@@ -179,7 +177,7 @@ export default function CollaboratorLogin() {
             </div>
             <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-ochre-ink">{w("Accès confidentiel", "Confidential access")}</p>
             <h1 className="sm-display text-4xl text-foreground">
-              {twoFactorRequired ? w("Vérification de sécurité", "Security verification") : w("Espace Collaborateur", "Collaborator workspace")}
+              {twoFactorRequired ? w("Vérification de sécurité", "Security verification") : w("Espace de travail", "Workspace")}
             </h1>
             <p data-testid="text-login-guidance" className="mt-3 text-[15px] text-muted-foreground">
               {twoFactorRequired

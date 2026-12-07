@@ -3,7 +3,7 @@ import { Plus, Save, X, Video } from "lucide-react";
 import { uploadPrivateFile } from "@/lib/private-media";
 import { MAX_VIDEO_BYTES } from "@/types/media";
 import { openSigned, errMsg } from "../shared/signed";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, Feedback, Field, Input, Select, Textarea } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, Feedback, Field, Input, Select, Textarea, SkeletonRows, EmptyState } from "./shared";
 import { useAdminApi } from "./api";
 
 export default function MeetingsView() {
@@ -100,7 +100,7 @@ export default function MeetingsView() {
           </div>
         )}
 
-        {loading ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement...</p> : meetings.length === 0 ? <p className="text-sm" style={{ color: C.inkSoft }}>Aucune réunion planifiée.</p> : (
+        {loading ? <SkeletonRows /> : meetings.length === 0 ? <EmptyState title="Aucune réunion planifiée" hint="Les visioconférences planifiées et leurs participants apparaîtront ici." /> : (
           <div className="space-y-3">
             {meetings.map((m: any) => (
               <div key={m.id} className="p-4 rounded-md bg-white" style={{ border: `1px solid ${C.line}` }}>

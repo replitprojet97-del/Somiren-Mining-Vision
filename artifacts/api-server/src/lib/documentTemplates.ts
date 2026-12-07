@@ -76,8 +76,12 @@ export const documentDraftSchema = z.object({
   departmentId: z.number().int().positive(),
   caseId: z.number().int().positive().nullable().default(null),
   taskId: z.number().int().positive().nullable().default(null),
-  values: z.record(z.string(), z.string().max(10000)).default({}),
-}).strict();
+  values: z.record(z.string(), z.string().max(50000, "Un champ du document dépasse 50 000 caractères.")).default({}),
+}).strict().superRefine((draft, context) => {
+  if (Object.values(draft.values).reduce((total, value) => total + value.length, 0) > 250000) {
+    context.addIssue({ code: "custom", path: ["values"], message: "Le document dépasse 250 000 caractères au total. Répartissez le contenu dans plusieurs documents." });
+  }
+});
 
 export type DocumentTemplateField = z.infer<typeof documentTemplateFieldSchema>;
 export type DocumentTemplateBlock = z.infer<typeof documentTemplateBlockSchema>;

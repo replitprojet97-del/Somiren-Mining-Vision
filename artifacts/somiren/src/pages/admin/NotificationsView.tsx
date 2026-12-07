@@ -1,5 +1,5 @@
 import { Bell, CheckCheck } from "lucide-react";
-import { C, SectionCard, GhostBtn, Pill } from "./shared";
+import { C, SectionCard, GhostBtn, Pill, SkeletonRows, EmptyState } from "./shared";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeWorkspaceNotification } from "@/lib/workspace-notifications";
 import { Link } from "wouter";
@@ -16,9 +16,9 @@ export default function NotificationsView() {
     <SectionCard title={`Notifications privées${unread ? ` (${unread} non lues)` : ""}`}
       action={<GhostBtn icon={CheckCheck} onClick={() => markAll.mutate()} disabled={!unread || markAll.isPending}>Tout marquer comme lu</GhostBtn>}>
       {dataUpdatedAt > 0 && <p className="text-[11px] mb-3" style={{ color: C.inkSoft }}>Actualisé à {new Date(dataUpdatedAt).toLocaleTimeString("fr-FR")}</p>}
-      {isLoading ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement...</p>
+      {isLoading ? <SkeletonRows />
         : isError ? <p className="text-sm text-red-600">Notifications indisponibles. <button className="underline" onClick={() => refetch()}>Réessayer</button></p>
-        : !data?.length ? <div className="text-center py-8" style={{ color: C.inkSoft }}><Bell className="mx-auto mb-2 opacity-50" /><p className="text-sm">Aucune notification.</p></div>
+        : !data?.length ? <EmptyState icon={Bell} title="Aucune notification" hint="Vous êtes à jour." />
         : <div className="space-y-2">
           {data.map((n: any) => (
             <div key={n.id} className="p-3 rounded-md flex items-start gap-3" style={{ border: `1px solid ${C.line}`, background: n.isRead ? "white" : C.blueBg }} data-testid={`notification-${n.id}`}>

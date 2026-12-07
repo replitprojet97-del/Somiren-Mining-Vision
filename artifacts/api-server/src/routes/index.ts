@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import workflowRouter from "./workflow";
+import documentDispatchRouter from "./documentDispatch";
 import contactRouter from "./contact";
 import trackingRouter from "./tracking";
 import workspaceRouter from "./workspace";
@@ -19,6 +20,7 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(workflowRouter);
+router.use(documentDispatchRouter);
 router.use(contactRouter);
 router.use(trackingRouter);
 router.use(collaboratorAuthRouter);

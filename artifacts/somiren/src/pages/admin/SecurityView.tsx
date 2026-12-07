@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { Lock, Server, Video, Activity } from "lucide-react";
-import { C, SectionCard, Feedback } from "./shared";
+import { Lock, Server, Video, Activity, ShieldCheck } from "lucide-react";
+import { useLocation } from "wouter";
+import { C, SectionCard, Feedback, GhostBtn } from "./shared";
 import { useAdminApi } from "./api";
 
 export default function SecurityView() {
   const api = useAdminApi();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [, setLocation] = useLocation();
 
   useEffect(() => {
     api.get("/admin/security").then(r => setData(r)).catch(err => setError(err.error || "Erreur paramètres de sécurité"));
@@ -26,6 +28,11 @@ export default function SecurityView() {
             <p className="text-[13px] leading-relaxed" style={{ color: C.inkSoft }}>
               Sessions par cookie HttpOnly : {data?.adminSessionProtection ? "Actif" : "Indisponible"}.
             </p>
+            <div className="mt-3">
+              <GhostBtn icon={ShieldCheck} onClick={() => setLocation("/espace-collaborateur/security")} data-testid="link-personal-security">
+                {data?.adminTwoFactor ? "Gérer ma double authentification" : "Configurer ma double authentification"}
+              </GhostBtn>
+            </div>
           </div>
           <div className="p-4 rounded-md" style={{ border: `1px solid ${C.line}`, background: C.bg }}>
             <div className="flex items-center gap-2 mb-2">
@@ -42,7 +49,7 @@ export default function SecurityView() {
               <p className="text-sm font-semibold" style={{ color: C.ink }}>Visioconférence</p>
             </div>
             <p className="text-[13px] leading-relaxed" style={{ color: C.inkSoft }}>
-              Contrôle backend : {data?.backendVideoPermission ? "Actif" : "Indisponible"}. Sans <code>CAN_USE_VIDEO_CONFERENCE</code>, l'accès à une réunion est refusé.
+              Contrôle backend : {data?.backendVideoPermission ? "Actif" : "Indisponible"}. Sans la permission « Rejoindre les visioconférences », l'accès à une réunion est refusé.
             </p>
           </div>
           <div className="p-4 rounded-md" style={{ border: `1px solid ${C.line}`, background: C.bg }}>

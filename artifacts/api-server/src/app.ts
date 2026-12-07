@@ -7,6 +7,8 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { apiLimiter, sessionLimiter, logoutLimiter } from "./lib/requestLimits";
+import { createJsonBodyParser, jsonBodyErrorHandler } from "./lib/requestBody";
+import { requireAdminAccess, requireConfidentialAdmin } from "./routes/adminWorkspace";
 
 const app: Express = express();
 app.set("trust proxy", 1);
@@ -75,10 +77,14 @@ app.use(
   }),
 );
 
-// Body size limit (prevent large-payload DoS)
-app.use(express.json({ limit: "32kb" }));
-app.use(express.urlencoded({ extended: true, limit: "32kb" }));
 app.use(cookieParser());
+app.use("/api", apiLimiter);
+// Authenticate before allowing a larger document body; other APIs keep 32 KB.
+app.use(createJsonBodyParser((req, res, next) => {
+  void requireAdminAccess(req, res, () => requireConfidentialAdmin(req, res, next));
+}));
+app.use(express.urlencoded({ extended: true, limit: "32kb" }));
+app.use(jsonBodyErrorHandler);
 
 app.use("/api", (req, res, next) => {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
@@ -126,7 +132,6 @@ app.use([
 });
 app.use(["/api/auth/session", "/api/admin/session"], sessionLimiter);
 app.use("/api/auth/logout", logoutLimiter);
-app.use("/api", apiLimiter);
 
 app.use("/api", router);
 

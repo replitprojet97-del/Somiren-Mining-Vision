@@ -115,7 +115,7 @@ router.get("/admin/session", requireAdminAccess as any, (_req, res): void => { r
 // Restrict its guard so it cannot reject valid collaborator requests.
 router.use("/admin", requireAdminAccess);
 
-router.get("/admin/dashboard", async (_req, res): Promise<void> => {
+router.get("/admin/dashboard", requireConfidentialAdmin, async (_req, res): Promise<void> => {
   const [collaborators, cases, requests, meetings, shipments] = await Promise.all([
     db.select({ count: sql<number>`count(*)::int` }).from(collaboratorsTable).where(and(eq(collaboratorsTable.isActive, true), ne(collaboratorsTable.email, "admin@somiren.local"))),
     db.select({ count: sql<number>`count(*)::int` }).from(casesTable).where(ne(casesTable.status, "completed")),
@@ -347,6 +347,9 @@ router.patch("/admin/roles/:id", requireAdminPermission("MANAGE_PERMISSIONS"), r
   res.json({ role: result.role });
 });
 
+// Delegated account managers may use the preceding user/role endpoints only.
+// Everything below contains operational or confidential administration data.
+router.use("/admin", requireConfidentialAdmin);
 const caseSchema = z.object({ reference: z.string().trim().min(1).max(100), title: z.string().trim().min(1).max(300), summary: z.string().trim().min(1).max(2000), description: z.string().max(10000).optional(), instructions: z.string().max(5000).optional(), dueDate: z.coerce.date().nullable().optional(), status: z.enum(["active", "waiting", "completed", "on_hold"]).optional(), priority: prioritySchema.optional(), progress: z.number().int().min(0).max(100).optional(), assigneeId: idSchema });
 router.get("/admin/cases", async (_req, res): Promise<void> => { const cases = await db.select({ case: casesTable, assignee: { id: collaboratorsTable.id, fullName: collaboratorsTable.fullName, email: collaboratorsTable.email } }).from(casesTable).innerJoin(collaboratorsTable, eq(casesTable.assigneeId, collaboratorsTable.id)).orderBy(desc(casesTable.updatedAt)); res.json({ cases }); });
 router.post("/admin/cases", requireConfidentialAdmin, async (req, res): Promise<void> => {

@@ -10,11 +10,11 @@ import type { RenderAdminDocumentTemplatePreview } from './renderAdminDocumentTe
 
 export type RenderAdminDocumentTemplateParams = {
 /**
- * Optional native Word output format; structured templates retain their configured format
+ * Word templates can produce PDF; spreadsheets retain XLSX output
  */
 format?: RenderAdminDocumentTemplateFormat;
 /**
- * Native Word PDF preview may contain unfilled fields; department authorization still applies
+ * PDF preview may contain unfilled fields; department authorization still applies
  */
 preview?: RenderAdminDocumentTemplatePreview;
 };

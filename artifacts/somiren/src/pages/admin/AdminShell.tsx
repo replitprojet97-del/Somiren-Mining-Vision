@@ -3,6 +3,7 @@ import { useLocation, useSearch } from "wouter";
 import { Home, Users, Folder, FileText, Briefcase, Calendar, Shield, Activity, Lock, Package, MessageSquare, Bell, Wallet, CheckSquare } from "lucide-react";
 import { Sidebar, Topbar } from "./layout";
 import { C } from "./shared";
+import "./admin-ui.css";
 import DashboardView from "./DashboardView";
 import UsersView from "./UsersView";
 import CasesView from "./CasesView";
@@ -29,7 +30,7 @@ const NAV = [
   { id: "requests", label: "Demandes de la Direction", icon: Briefcase },
   { id: "meetings", label: "Réunions", icon: Calendar },
   { id: "conversations", label: "Conversations", icon: MessageSquare },
-  { id: "payroll", label: "Paie & Arriérés", icon: Wallet, CheckSquare },
+  { id: "payroll", label: "Paie & Arriérés", icon: Wallet },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "shipments", label: "Suivi des envois", icon: Package },
   { id: "permissions", label: "Rôles & Permissions", icon: Shield },
@@ -38,24 +39,27 @@ const NAV = [
 ];
 
 export default function AdminShell({ profile, onLogout }: any) {
-  const notifs = useAdminNotifications();
+  const confidential = profile.role === "ADMIN";
+  const allowedNav = confidential ? NAV : NAV.filter(n => n.id === "permissions" || (n.id === "users" && profile.permissions.includes("MANAGE_USERS")));
+  const initialView = allowedNav[0]?.id || "permissions";
+  const notifs = useAdminNotifications(confidential);
   const unread = (notifs.data || []).filter((n: any) => !n.isRead).length;
-  const nav = NAV.map(n => n.id === "notifications" || n.id === "conversations" ? { ...n, badge: unread } : n);
+  const nav = allowedNav.map(n => n.id === "notifications" ? { ...n, badge: unread } : n);
   const search = useSearch();
   const [, setLocation] = useLocation();
-  const [active, setActiveState] = useState("dashboard");
+  const [active, setActiveState] = useState(initialView);
   useEffect(() => {
-    const view = new URLSearchParams(search).get("view") || "dashboard";
-    setActiveState(NAV.some(item => item.id === view) ? view : "dashboard");
-  }, [search]);
-  const setActive = (view: string) => { setActiveState(view); setLocation(`/admin?view=${view}`); };
+    const view = new URLSearchParams(search).get("view") || initialView;
+    setActiveState(allowedNav.some(item => item.id === view) ? view : initialView);
+  }, [search, initialView, confidential, profile.permissions]);
+  const setActive = (view: string) => { if (allowedNav.some(n => n.id === view)) { setActiveState(view); setLocation(`/admin?view=${view}`); } };
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const renderContent = () => {
     switch (active) {
       case "dashboard": return <DashboardView go={setActive} />;
-      case "users": return <UsersView />;
+      case "users": return <UsersView currentUserId={profile?.id} />;
       case "cases": return <CasesView />;
       case "tasks": return <TasksView />;
       case "documents": return <AdminDocumentWorkspace SendDocumentView={SendDocumentView} />;
@@ -65,7 +69,7 @@ export default function AdminShell({ profile, onLogout }: any) {
       case "payroll": return <PayrollView />;
       case "notifications": return <NotificationsView />;
       case "shipments": return <ShipmentsView />;
-      case "permissions": return <PermissionsView />;
+      case "permissions": return <PermissionsView canEdit={confidential || (profile.permissions.includes("MANAGE_USERS") && profile.permissions.includes("MANAGE_PERMISSIONS"))} />;
       case "activity": return <ActivityView />;
       case "security": return <SecurityView />;
       default: return <DashboardView go={setActive} />;
@@ -73,7 +77,7 @@ export default function AdminShell({ profile, onLogout }: any) {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full font-sans" style={{ background: C.bg, color: C.ink }}>
+    <div className="adm-root flex h-[100dvh] w-full font-sans" style={{ background: C.bg, color: C.ink }}>
       <Sidebar 
         nav={nav}
         active={active} 
@@ -89,9 +93,12 @@ export default function AdminShell({ profile, onLogout }: any) {
           onOpenMobile={() => setMobileOpen(true)} 
           label={NAV.find(n => n.id === active)?.label || "Administration"} 
           profile={profile}
+          unread={unread}
+          onNavigate={setActive}
+          onLogout={onLogout}
         />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          <div className="max-w-6xl mx-auto pb-10">
+        <main id="admin-main" className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
+          <div className="adm-content mx-auto pb-10">
             {renderContent()}
           </div>
         </main>

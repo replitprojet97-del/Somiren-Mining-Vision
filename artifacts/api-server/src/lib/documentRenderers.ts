@@ -72,7 +72,8 @@ function addPdfBlock(
           ],
         },
       ],
-      unbreakable: true,
+      // Keep normal signatures together without dropping an unusually long value.
+      unbreakable: value.length < 500,
     };
   }
   const label = getFieldLabel(definition, block.fieldId);
@@ -81,7 +82,8 @@ function addPdfBlock(
       { text: label, style: "label", margin: [0, 4, 0, 2] },
       { text: value, style: "body", margin: [0, 0, 0, 8] },
     ],
-    unbreakable: true,
+    // A filled textarea can span several pages; an unbreakable stack loses it.
+    unbreakable: false,
   } : undefined;
 }
 

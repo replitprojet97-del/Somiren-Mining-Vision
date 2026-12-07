@@ -5,6 +5,116 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type GeneratedDocumentSaveInputOutputFormat = typeof GeneratedDocumentSaveInputOutputFormat[keyof typeof GeneratedDocumentSaveInputOutputFormat];
+
+
+export const GeneratedDocumentSaveInputOutputFormat = {
+  pdf: 'pdf',
+  docx: 'docx',
+  xlsx: 'xlsx',
+} as const;
+
+export type AdminDocumentDraftInputValues = {[key: string]: string};
+
+export interface AdminDocumentDraftInput {
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  title: string;
+  /** @maxLength 120 */
+  reference?: string;
+  /** @maxLength 300 */
+  recipient?: string;
+  /** @maxLength 500 */
+  subject?: string;
+  /** @maxLength 300 */
+  signatory?: string;
+  /** @maxLength 40 */
+  documentDate?: string;
+  /** @minimum 1 */
+  departmentId: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  caseId?: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  taskId?: number | null;
+  values?: AdminDocumentDraftInputValues;
+}
+
+export interface GeneratedDocumentSaveInput {
+  assetId: string;
+  /** @minimum 1 */
+  templateId: number;
+  outputFormat?: GeneratedDocumentSaveInputOutputFormat;
+  draft: AdminDocumentDraftInput;
+}
+
+export interface DocumentDispatchRecipient {
+  /** @minimum 1 */
+  collaboratorId: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  caseId?: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  taskId?: number | null;
+}
+
+export type DocumentDispatchTaskPriority = typeof DocumentDispatchTaskPriority[keyof typeof DocumentDispatchTaskPriority];
+
+
+export const DocumentDispatchTaskPriority = {
+  low: 'low',
+  normal: 'normal',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+export interface DocumentDispatchTask {
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  title: string;
+  /** @maxLength 5000 */
+  description?: string;
+  /** @nullable */
+  dueAt?: string | null;
+  priority?: DocumentDispatchTaskPriority;
+}
+
+export interface DocumentDispatchInput {
+  requestId: string;
+  /** @nullable */
+  expectedAssetId: string | null;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  recipients: DocumentDispatchRecipient[];
+  /** @maxLength 5000 */
+  instruction: string;
+  newTask?: DocumentDispatchTask;
+}
+
+export interface DocumentDelivery {
+  collaboratorId: number;
+  documentId: number;
+  assignmentId: number;
+  /** @nullable */
+  taskId: number | null;
+}
+
 export interface NativeWordTemplateImport {
   assetId: string;
   /**
@@ -59,39 +169,6 @@ export type NativeWordTemplateResultTemplate = {
 
 export interface NativeWordTemplateResult {
   template: NativeWordTemplateResultTemplate;
-}
-
-export type AdminDocumentDraftInputValues = {[key: string]: string};
-
-export interface AdminDocumentDraftInput {
-  /**
-     * @minLength 1
-     * @maxLength 300
-     */
-  title: string;
-  /** @maxLength 120 */
-  reference?: string;
-  /** @maxLength 300 */
-  recipient?: string;
-  /** @maxLength 500 */
-  subject?: string;
-  /** @maxLength 300 */
-  signatory?: string;
-  /** @maxLength 40 */
-  documentDate?: string;
-  /** @minimum 1 */
-  departmentId: number;
-  /**
-     * @minimum 1
-     * @nullable
-     */
-  caseId?: number | null;
-  /**
-     * @minimum 1
-     * @nullable
-     */
-  taskId?: number | null;
-  values?: AdminDocumentDraftInputValues;
 }
 
 export type WorkItemStatus = typeof WorkItemStatus[keyof typeof WorkItemStatus];
@@ -1274,13 +1351,17 @@ export interface MeetingInput {
   authorizeVideoParticipants?: boolean;
 }
 
+export type DispatchAdminDocument200 = {
+  deliveries: DocumentDelivery[];
+};
+
 export type RenderAdminDocumentTemplateParams = {
 /**
- * Optional native Word output format; structured templates retain their configured format
+ * Word templates can produce PDF; spreadsheets retain XLSX output
  */
 format?: RenderAdminDocumentTemplateFormat;
 /**
- * Native Word PDF preview may contain unfilled fields; department authorization still applies
+ * PDF preview may contain unfilled fields; department authorization still applies
  */
 preview?: RenderAdminDocumentTemplatePreview;
 };
@@ -1299,6 +1380,12 @@ export type RenderAdminDocumentTemplatePreview = typeof RenderAdminDocumentTempl
 export const RenderAdminDocumentTemplatePreview = {
   NUMBER_1: '1',
 } as const;
+
+export type SaveGeneratedAdminDocument201Document = { [key: string]: unknown };
+
+export type SaveGeneratedAdminDocument201 = {
+  document: SaveGeneratedAdminDocument201Document;
+};
 
 export type GetWorkflowSummary200Counts = {[key: string]: number};
 

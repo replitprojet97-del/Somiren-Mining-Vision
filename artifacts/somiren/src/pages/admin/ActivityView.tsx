@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Activity } from "lucide-react";
-import { C, SectionCard, Feedback } from "./shared";
+import { C, SectionCard, Feedback, EmptyState, SkeletonRows, activityLabel } from "./shared";
 import { useAdminApi } from "./api";
 
 export default function ActivityView() {
@@ -17,8 +17,8 @@ export default function ActivityView() {
     <div className="space-y-4">
       <Feedback error={error} />
       <SectionCard title="Journal d'activité (lecture seule)">
-        {loading ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement...</p> : activity.length === 0 ? <p className="text-sm" style={{ color: C.inkSoft }}>Aucune activité trouvée.</p> : (
-          <div className="space-y-3">
+        {loading ? <SkeletonRows rows={6} /> : activity.length === 0 ? <EmptyState icon={Activity} title="Aucune activité enregistrée" hint="Les actions administratives et les étapes de validation apparaîtront ici." /> : (
+          <div className="space-y-2">
             {activity.map((item: any) => {
               const a = item.activity;
               const actor = item.actor;
@@ -26,7 +26,7 @@ export default function ActivityView() {
               <div key={a.id} className="flex items-center gap-3 p-3 rounded-md bg-white" style={{ border: `1px solid ${C.line}` }}>
                 <Activity size={15} style={{ color: C.inkSoft }} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm" style={{ color: C.ink }}><span className="font-medium">{actor?.fullName || "Inconnu"}</span> — {a.action}</p>
+                  <p className="text-sm" style={{ color: C.ink }}><span className="font-medium">{actor?.fullName || "Inconnu"}</span> {activityLabel(a.action)}</p>
                   <p className="text-[11.5px] mt-0.5" style={{ color: C.inkFaint }}>{new Date(a.createdAt).toLocaleString("fr-FR")}</p>
                 </div>
               </div>

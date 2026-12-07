@@ -96,8 +96,8 @@ export default function Notes() {
             </div>
             <div className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: C.ink }}>{w("Titre", "Title")}</label>
-                <input 
+                <label htmlFor="note-title" className="block text-sm font-medium mb-1" style={{ color: C.ink }}>{w("Titre", "Title")}</label>
+                <input id="note-title"
                   type="text" 
                   value={newTitle}
                   onChange={e => setNewTitle(e.target.value)}
@@ -106,8 +106,8 @@ export default function Notes() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1" style={{ color: C.ink }}>{w("Contenu", "Content")}</label>
-                <textarea 
+                <label htmlFor="note-content" className="block text-sm font-medium mb-1" style={{ color: C.ink }}>{w("Contenu", "Content")}</label>
+                <textarea id="note-content"
                   value={newBody}
                   onChange={e => setNewBody(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-md h-32 resize-none" 

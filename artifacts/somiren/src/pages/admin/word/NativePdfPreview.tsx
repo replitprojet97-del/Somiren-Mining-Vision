@@ -3,9 +3,9 @@ import { FileText, RefreshCw } from "lucide-react";
 import { C, Pill } from "../shared";
 import { errorMessage, fetchBlob } from "./wordApi";
 
-type Props = { templateId: number; draft: unknown; blockedReason: string };
+type Props = { templateId: number; draft: unknown; blockedReason: string; native?: boolean };
 
-export default function NativePdfPreview({ templateId, draft, blockedReason }: Props) {
+export default function NativePdfPreview({ templateId, draft, blockedReason, native = true }: Props) {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -51,8 +51,8 @@ export default function NativePdfPreview({ templateId, draft, blockedReason }: P
 
   return <section className="min-w-0 rounded-lg border bg-white" style={{ borderColor: C.line }} aria-live="polite">
     <div className="flex items-center justify-between gap-3 border-b px-5 py-4" style={{ borderColor: C.line }}>
-      <div><p className="text-[10px] font-bold uppercase tracking-[.17em]" style={{ color: C.accent }}>APERÇU RÉEL</p><h2 className="mt-1 text-[15px] font-semibold" style={{ color: C.navy }}>Rendu PDF du modèle Word</h2><p className="mt-1 text-[11px]" style={{ color: C.inkSoft }}>Généré par le serveur à partir du fichier Word source et du brouillon.</p></div>
-      <div className="flex items-center gap-2"><Pill tone="moyenne">WORD NATIF</Pill>
+      <div><p className="text-[10px] font-bold uppercase tracking-[.17em]" style={{ color: C.accent }}>APERÇU RÉEL</p><h2 className="mt-1 text-[15px] font-semibold" style={{ color: C.navy }}>{native ? "Rendu PDF du modèle Word" : "Rendu PDF du document"}</h2><p className="mt-1 text-[11px]" style={{ color: C.inkSoft }}>{native ? "Généré par le serveur à partir du fichier Word source et du brouillon." : "Véritable PDF actualisé à partir de votre saisie, avec sa pagination finale."}</p></div>
+      <div className="flex items-center gap-2"><Pill tone="moyenne">{native ? "WORD NATIF" : "PDF"}</Pill>
         <button type="button" data-testid="button-refresh-native-preview" aria-label="Actualiser l’aperçu" title="Actualiser l’aperçu" disabled={!!blockedReason} onClick={() => setNonce(n => n + 1)} className="rounded-md border p-2 disabled:opacity-40" style={{ borderColor: C.line, color: C.ink }}><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
       </div>
     </div>

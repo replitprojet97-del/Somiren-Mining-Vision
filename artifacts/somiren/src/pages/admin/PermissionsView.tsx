@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { Edit3, CheckCircle2 } from "lucide-react";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Feedback } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Feedback, SkeletonRows, permissionLabel } from "./shared";
 import { useAdminApi } from "./api";
 
-export default function PermissionsView() {
+export default function PermissionsView({ canEdit = true }: { canEdit?: boolean }) {
   const api = useAdminApi();
   const [roles, setRoles] = useState<any[]>([]);
   const [availablePermissions, setAvailablePermissions] = useState<string[]>([]);
@@ -33,7 +33,7 @@ export default function PermissionsView() {
     }
   };
 
-  if (loading) return <div className="text-sm" style={{ color: C.inkSoft }}>Chargement...</div>;
+  if (loading) return <SkeletonRows rows={5} />;
 
   return (
     <div className="space-y-5">
@@ -43,7 +43,7 @@ export default function PermissionsView() {
         Elle ne nécessite aucune autorisation individuelle et ne permet pas d’échanges entre collaborateurs.
       </p>
       {roles.map((r) => (
-        <RoleEditor key={r.id} role={r} allPerms={availablePermissions} isEditing={editingId === r.id} onEdit={() => setEditingId(r.id)} onSave={(perms: string[]) => handleUpdate(r.id, perms)} onCancel={() => setEditingId(null)} />
+        <RoleEditor key={r.id} role={r} allPerms={availablePermissions} isEditing={editingId === r.id} onEdit={() => { if (canEdit) setEditingId(r.id); }} onSave={(perms: string[]) => handleUpdate(r.id, perms)} onCancel={() => setEditingId(null)} canEdit={canEdit} />
       ))}
       <SectionCard title="Restrictions administratives">
         <p className="text-[13px] leading-relaxed" style={{ color: C.inkSoft }}>
@@ -56,7 +56,7 @@ export default function PermissionsView() {
   );
 }
 
-function RoleEditor({ role, allPerms, isEditing, onEdit, onSave, onCancel }: any) {
+function RoleEditor({ role, allPerms, isEditing, onEdit, onSave, onCancel, canEdit }: any) {
   const [perms, setPerms] = useState<string[]>(role.permissions || []);
   useEffect(() => { setPerms(role.permissions || []); }, [role, isEditing]);
 
@@ -70,21 +70,21 @@ function RoleEditor({ role, allPerms, isEditing, onEdit, onSave, onCancel }: any
           <PrimaryBtn icon={CheckCircle2} onClick={() => onSave(perms)}>Enregistrer</PrimaryBtn>
         </div>
       ) : (
-        <GhostBtn icon={Edit3} onClick={onEdit}>Modifier</GhostBtn>
+        <GhostBtn icon={Edit3} onClick={onEdit} disabled={!canEdit}>Modifier</GhostBtn>
       )
     }>
-      <p className="text-[12.5px] mb-3" style={{ color: C.inkFaint }}>Code: {role.code}</p>
+      <p className="text-[12.5px] mb-3" style={{ color: C.inkFaint }}>Les permissions accordées sont en vert. Survolez une permission pour voir son identifiant technique.</p>
       <div className="flex flex-wrap gap-2">
         {allPerms.map((p: string) => {
           const automatic = p === "USE_INTERNAL_MESSAGING" && ["COLLABORATOR", "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR"].includes(role.label);
           const has = automatic || perms.includes(p);
           return isEditing ? (
-            <label key={p} className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-md cursor-pointer transition-colors" style={{ border: `1px solid ${C.line}`, color: C.inkSoft, background: has ? C.blueBg : "white" }}>
-              <input type="checkbox" checked={has} disabled={automatic} onChange={() => toggle(p)} /> {p}{automatic ? " · Inclus" : ""}
+            <label key={p} title={p} className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-md cursor-pointer transition-colors" style={{ border: `1px solid ${C.line}`, color: C.inkSoft, background: has ? C.blueBg : "white" }}>
+              <input type="checkbox" checked={has} disabled={automatic} onChange={() => toggle(p)} /> {permissionLabel(p)}{automatic ? " · Inclus" : ""}
             </label>
           ) : (
-            <span key={p} className="text-[12px] px-2.5 py-1.5 rounded-md transition-colors" style={{ background: has ? C.greenBg : "#F1F3F5", color: has ? C.green : C.inkFaint }}>
-              {p}{automatic ? " · Inclus" : ""}
+            <span key={p} title={p} className="text-[12px] px-2.5 py-1.5 rounded-md transition-colors" style={{ background: has ? C.greenBg : "#F1F3F5", color: has ? C.green : C.inkFaint }}>
+              {permissionLabel(p)}{automatic ? " · Inclus" : ""}
             </span>
           );
         })}

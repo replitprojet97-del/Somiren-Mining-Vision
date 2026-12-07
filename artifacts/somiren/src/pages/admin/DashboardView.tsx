@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Users, Folder, Briefcase, Calendar, Activity, ArrowRight } from "lucide-react";
-import { C, SectionCard, Pill } from "./shared";
+import { C, SectionCard, Pill, SkeletonRows, EmptyState, activityLabel } from "./shared";
 import { useAdminApi } from "./api";
 import { useLocation } from "wouter";
 import { WorkflowOverview } from "@/components/workflow/WorkflowPanel";
@@ -39,7 +39,7 @@ export default function DashboardView({ go }: any) {
   }, []);
 
   if (error) return <div className="text-sm text-red-500">{error}</div>;
-  if (!data) return <div className="text-sm" style={{ color: C.inkSoft }}>Chargement...</div>;
+  if (!data) return <SkeletonRows rows={6} />;
 
   const counts = data.counts || {};
   const recentActivity = data.recentActivity || [];
@@ -55,7 +55,7 @@ export default function DashboardView({ go }: any) {
       </div>
       <div className="grid lg:grid-cols-2 gap-5">
         <SectionCard title="Activité récente" action={<button onClick={() => go("activity")} className="text-sm font-medium flex items-center gap-1 hover:underline" style={{ color: C.accent }}>Voir tout <ArrowRight size={14} /></button>}>
-          {recentActivity.length === 0 ? <p className="text-sm" style={{ color: C.inkSoft }}>Aucune activité récente.</p> : (
+          {recentActivity.length === 0 ? <EmptyState title="Aucune activité récente" /> : (
             <div className="space-y-3">
               {recentActivity.map((item: any) => {
                 const a = item.activity;
@@ -64,7 +64,7 @@ export default function DashboardView({ go }: any) {
                   <div key={a.id} className="flex items-start gap-3">
                     <Activity size={14} className="mt-0.5 shrink-0" style={{ color: C.inkFaint }} />
                     <div className="min-w-0">
-                      <p className="text-sm" style={{ color: C.ink }}><span className="font-medium">{actor?.fullName || "Inconnu"}</span> — {a.action.startsWith("workflow:") ? workflowActionLabel(a.action.slice(9)) : a.action}</p>
+                      <p className="text-sm" style={{ color: C.ink }}><span className="font-medium">{actor?.fullName || "Inconnu"}</span> {a.action.startsWith("workflow:") ? `— ${workflowActionLabel(a.action.slice(9))}` : activityLabel(a.action)}</p>
                       <p className="text-[11.5px]" style={{ color: C.inkFaint }}>{new Date(a.createdAt).toLocaleString("fr-FR")}</p>
                     </div>
                   </div>

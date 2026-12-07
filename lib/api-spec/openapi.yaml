@@ -11,6 +11,33 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /admin/document-management/documents/{id}/dispatch:
+    post:
+      operationId: dispatchAdminDocument
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DocumentDispatchInput" }
+      responses:
+        "200":
+          description: Saved delivery receipt, including an idempotent retry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deliveries]
+                properties:
+                  deliveries:
+                    type: array
+                    items: { $ref: "#/components/schemas/DocumentDelivery" }
+        "400": { description: "Invalid recipients, file or linked work" }
+        "401": { description: Authentication required }
+        "403": { description: Administration required }
+        "404": { description: Source document not found }
+        "409": { description: Source changed or idempotency conflict }
   /admin/document-management/word-templates:
     post:
       operationId: createNativeWordTemplate
@@ -69,8 +96,8 @@ paths:
       operationId: renderAdminDocumentTemplate
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
-        - { name: format, in: query, schema: { type: string, enum: [docx, pdf] }, description: Optional native Word output format; structured templates retain their configured format }
-        - { name: preview, in: query, schema: { type: string, enum: ["1"] }, description: Native Word PDF preview may contain unfilled fields; department authorization still applies }
+        - { name: format, in: query, schema: { type: string, enum: [docx, pdf] }, description: Word templates can produce PDF; spreadsheets retain XLSX output }
+        - { name: preview, in: query, schema: { type: string, enum: ["1"] }, description: PDF preview may contain unfilled fields; department authorization still applies }
       requestBody:
         required: true
         content:
@@ -88,6 +115,31 @@ paths:
         "404": { description: Template not found or inactive }
         "422": { description: Rendering failed or conversion is busy }
         "503": { description: Private source unavailable }
+  /admin/document-management/documents/generated:
+    post:
+      operationId: saveGeneratedAdminDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeneratedDocumentSaveInput"
+      responses:
+        "201":
+          description: Saved independent document; not yet delivered
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document]
+                properties:
+                  document:
+                    type: object
+                    additionalProperties: true
+        "400": { description: Invalid document or file format }
+        "401": { description: Authentication required }
+        "403": { description: Confidential administrator access required }
+        "409": { description: Upload already used }
   /admin/document-management/documents/{id}/pdf:
     get:
       operationId: downloadNativeWordCopyPdf
@@ -1428,6 +1480,54 @@ paths:
         "409": { description: Name already used }
 components:
   schemas:
+    GeneratedDocumentSaveInput:
+      type: object
+      additionalProperties: false
+      required: [assetId, templateId, draft]
+      properties:
+        assetId: { type: string, format: uuid }
+        templateId: { type: integer, minimum: 1 }
+        outputFormat: { type: string, enum: [pdf, docx, xlsx] }
+        draft: { $ref: "#/components/schemas/AdminDocumentDraftInput" }
+    DocumentDispatchRecipient:
+      type: object
+      additionalProperties: false
+      required: [collaboratorId]
+      properties:
+        collaboratorId: { type: integer, minimum: 1 }
+        caseId: { type: ["integer", "null"], minimum: 1 }
+        taskId: { type: ["integer", "null"], minimum: 1 }
+    DocumentDispatchTask:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { type: string, maxLength: 5000 }
+        dueAt: { type: ["string", "null"], format: date-time }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+    DocumentDispatchInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedAssetId, recipients, instruction]
+      properties:
+        requestId: { type: string, format: uuid }
+        expectedAssetId: { type: ["string", "null"], format: uuid }
+        recipients:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/DocumentDispatchRecipient" }
+        instruction: { type: string, maxLength: 5000 }
+        newTask: { $ref: "#/components/schemas/DocumentDispatchTask" }
+    DocumentDelivery:
+      type: object
+      required: [collaboratorId, documentId, assignmentId, taskId]
+      properties:
+        collaboratorId: { type: integer }
+        documentId: { type: integer }
+        assignmentId: { type: integer }
+        taskId: { type: ["integer", "null"] }
     NativeWordTemplateImport:
       type: object
       additionalProperties: false
@@ -1489,7 +1589,7 @@ components:
         taskId: { type: [integer, "null"], minimum: 1, default: null }
         values:
           type: object
-          additionalProperties: { type: string, maxLength: 10000 }
+          additionalProperties: { type: string, maxLength: 50000 }
     WorkItemStatus:
       type: string
       enum: [pending, todo, active, waiting, on_hold, blocked, in_progress, clarification_requested, submitted, revision_required, completed]

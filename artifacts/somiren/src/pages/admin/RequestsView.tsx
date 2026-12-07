@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Plus, Save, X } from "lucide-react";
-import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Field, Input, Select, Textarea } from "./shared";
+import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Field, Input, Select, Textarea, SkeletonRows, EmptyState } from "./shared";
 import { useAdminApi } from "./api";
 
 export default function RequestsView() {
@@ -72,7 +72,7 @@ export default function RequestsView() {
           </div>
         )}
 
-        {loading ? <p className="text-sm" style={{ color: C.inkSoft }}>Chargement...</p> : requests.length === 0 ? <p className="text-sm" style={{ color: C.inkSoft }}>Aucune demande trouvée.</p> : (
+        {loading ? <SkeletonRows /> : requests.length === 0 ? <EmptyState title="Aucune demande de la Direction" hint="Les demandes adressées aux collaborateurs apparaîtront ici." /> : (
           <div className="space-y-3">
             {requests.map((item: any) => {
               const r = item.request;

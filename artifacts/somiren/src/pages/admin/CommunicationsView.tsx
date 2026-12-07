@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, MessageSquare } from "lucide-react";
-import { C, SectionCard, PrimaryBtn, Field, Input, Select, Textarea, Feedback } from "./shared";
+import { C, SectionCard, PrimaryBtn, Field, Input, Select, Textarea, Feedback, SkeletonRows, EmptyState, GhostBtn } from "./shared";
 import { useAdminApi } from "./api";
 import { useEffect } from "react";
 import ServicesPanel from "./ServicesPanel";
@@ -36,7 +36,7 @@ export default function CommunicationsView() {
   return (
     <div className="space-y-4">
       <Feedback error={error} />
-      <SectionCard title="Conversations avec les collaborateurs" action={<PrimaryBtn icon={Plus} onClick={() => setShowNew(!showNew)}>Nouvelle conversation</PrimaryBtn>}>
+      <SectionCard title="Conversations avec les collaborateurs" action={<PrimaryBtn icon={Plus} onClick={() => setShowNew(!showNew)} aria-expanded={showNew}>Nouvelle conversation</PrimaryBtn>}>
         {showNew && (
           <div className="mb-5 p-4 rounded-md border space-y-3" style={{ borderColor: C.line }}>
             <div className="grid sm:grid-cols-2 gap-4">
@@ -55,14 +55,14 @@ export default function CommunicationsView() {
               </Field>
               <Field label="Premier message" full><Textarea rows={3} maxLength={10000} value={f.initialMessage} onChange={(e: any) => setF(s => ({ ...s, initialMessage: e.target.value }))} /></Field>
             </div>
-            <div className="flex justify-end"><PrimaryBtn icon={Plus} onClick={submit} disabled={create.isPending || !f.collaboratorId || !f.subject.trim()}>{create.isPending ? "Création..." : "Créer"}</PrimaryBtn></div>
+            <div className="flex justify-end gap-2"><GhostBtn onClick={() => { setShowNew(false); setF({ collaboratorId: "", subject: "", initialMessage: "", senderServiceId: "" }); }} disabled={create.isPending} data-testid="button-cancel-conversation">Annuler</GhostBtn><PrimaryBtn icon={Plus} onClick={submit} disabled={create.isPending || !f.collaboratorId || !f.subject.trim()}>{create.isPending ? "Création..." : "Créer"}</PrimaryBtn></div>
           </div>
         )}
         <div className="flex flex-col md:flex-row rounded-md overflow-hidden min-h-[480px]" style={{ border: `1px solid ${C.line}` }}>
           <div className="md:w-1/3 md:border-r overflow-y-auto max-h-64 md:max-h-none border-b md:border-b-0" style={{ borderColor: C.line }}>
-            {isLoading ? <p className="p-4 text-sm" style={{ color: C.inkSoft }}>Chargement...</p>
+            {isLoading ? <div className="p-3"><SkeletonRows rows={4} /></div>
               : isError ? <div className="p-4 text-sm text-red-600">Erreur de chargement. <button className="underline" onClick={() => refetch()}>Réessayer</button></div>
-              : !convs?.length ? <p className="p-6 text-sm text-center" style={{ color: C.inkSoft }}>Aucune conversation.</p>
+              : !convs?.length ? <div className="p-3"><EmptyState icon={MessageSquare} title="Aucune conversation" hint="Ouvrez une conversation avec un collaborateur au nom de la Direction ou d’un service." /></div>
               : convs.map((x: any) => (
                 <button key={x.conversation.id} onClick={() => setSel(x.conversation.id)} data-testid={`conversation-${x.conversation.id}`}
                   className="w-full text-left p-3.5 border-b hover:bg-gray-50" style={{ borderColor: C.line, background: sel === x.conversation.id ? C.blueBg : undefined }}>

@@ -10,4 +10,5 @@
 - [Development-only testing](development-only-testing.md) — use isolated development credentials; never touch production without explicit validation.
 - [Document references](document-reference-policy.md) — supplied files guide institutional document styling, not template business data or live records.
 - [Native Word scope](native-word-scope.md) — preserve source DOCX designs; edit fields in admin and advanced layouts in Word, without changing reusable sources through document edits.
+- [Limites et pagination documentaires](document-input-boundaries.md) — vérifier ensemble formulaire, contrat, transport HTTP et conservation réelle du texte dans le PDF.
 - [Règles de conception de la V2](v2-design-scope.md) — faire évoluer la V1, sans mentions facultatives, simulations ni contenu de remplissage.

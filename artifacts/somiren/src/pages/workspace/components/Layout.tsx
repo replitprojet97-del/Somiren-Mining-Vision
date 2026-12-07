@@ -65,7 +65,7 @@ export function Sidebar({ mobileOpen, setMobileOpen }: { mobileOpen: boolean; se
   const unreadMessages = canUseMessaging && !messages.isError ? messages.data ?? 0 : 0;
   const drawerRef = useRef<HTMLElement>(null);
   const navItems = visibleNavigation(profile?.permissions ?? []);
-  const active = navItems.find(item => item.href === location || (item.href !== "/espace-collaborateur" && location.startsWith(item.href)))?.id || "dashboard";
+  const active = navItems.find(item => item.href === location || (item.href !== "/espace-collaborateur" && location.startsWith(item.href)))?.id || (location === "/espace-collaborateur" || location === "/espace-collaborateur/" ? "dashboard" : "");
 
   useEffect(() => {
     if (mobileOpen) drawerRef.current?.querySelector<HTMLElement>("a")?.focus();

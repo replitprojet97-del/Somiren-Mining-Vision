@@ -60,6 +60,7 @@ const importInputSchema = z.object({
 const generatedDocumentInputSchema = z.object({
   assetId: z.string().uuid(),
   templateId: idSchema,
+  outputFormat: z.enum(["pdf", "docx", "xlsx"]).optional(),
   draft: documentDraftSchema,
 }).strict();
 
@@ -289,9 +290,16 @@ router.post(`${base}/templates/:id/render`, async (req, res): Promise<void> => {
   const definition = documentTemplateDefinitionSchema.safeParse(template.definition);
   if (!definition.success) { res.status(500).json({ error: "Template structure is invalid" }); return; }
   const contract = RenderAdminDocumentTemplateBody.strict().safeParse(req.body);
-  if (!contract.success) { res.status(400).json({ error: "Invalid document draft" }); return; }
+  if (!contract.success) {
+    const issue = contract.error.issues[0];
+    const fieldId = issue?.path[0] === "values" ? String(issue.path[1] ?? "") : "";
+    const label = definition.data.fields.find(field => field.id === fieldId)?.label;
+    res.status(400).json({ error: label && issue.code === "too_big"
+      ? `Le champ « ${label} » dépasse la limite de 50 000 caractères. Votre texte n’a pas été modifié.`
+      : "Le brouillon contient un champ invalide. Vérifiez le titre, le service et les informations saisies." }); return;
+  }
   const draftResult = documentDraftSchema.safeParse(contract.data);
-  if (!draftResult.success) { res.status(400).json({ error: "Invalid document draft" }); return; }
+  if (!draftResult.success) { res.status(400).json({ error: draftResult.error.issues[0]?.message || "Le brouillon est invalide." }); return; }
   const draft = draftResult.data;
   const departmentLinks = await templateDepartmentIds(template.id);
   if (departmentLinks.length && !departmentLinks.includes(draft.departmentId)) {
@@ -302,7 +310,7 @@ router.post(`${base}/templates/:id/render`, async (req, res): Promise<void> => {
   if ("error" in relationship) { res.status(400).json({ error: relationship.error }); return; }
   let validatedDraft;
   try {
-    validatedDraft = definition.data.nativeWord && req.query.preview === "1"
+    validatedDraft = req.query.preview === "1"
       ? draft : validateDocumentDraft(definition.data, draft);
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "Invalid document fields" });
@@ -323,7 +331,11 @@ router.post(`${base}/templates/:id/render`, async (req, res): Promise<void> => {
       res.status(422).json({ error: error instanceof WordFileError ? error.message : "La génération Word a échoué; le modèle source est intact." }); return;
     }
   } else {
-    output = await renderDocument({ ...template, outputFormat: outputFormat.data, definition: definition.data }, validatedDraft);
+    const requested = req.query.format;
+    if (requested && requested !== outputFormat.data && !(requested === "pdf" && outputFormat.data === "docx")) {
+      res.status(400).json({ error: "Ce format n’est pas disponible pour ce modèle." }); return;
+    }
+    output = await renderDocument({ ...template, outputFormat: requested === "pdf" ? "pdf" : outputFormat.data, definition: definition.data }, validatedDraft);
   }
   const fileName = safeDownloadName(draft.title, output.extension);
   res.setHeader("Content-Type", output.contentType);
@@ -392,12 +404,16 @@ router.post(`${base}/documents/import`, async (req, res): Promise<void> => {
 
 router.post(`${base}/documents/generated`, async (req, res): Promise<void> => {
   const parsed = generatedDocumentInputSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: "Invalid generated document metadata" }); return; }
+  if (!parsed.success) { res.status(400).json({ error: `Le document ne peut pas être enregistré : ${parsed.error.issues[0]?.message || "vérifiez les informations saisies."}` }); return; }
   const template = await templateRecord(parsed.data.templateId);
   if (!template || !template.isActive) { res.status(404).json({ error: "Template not found or inactive" }); return; }
   const outputFormat = z.enum(["pdf", "docx", "xlsx"]).safeParse(template.outputFormat);
   const definition = documentTemplateDefinitionSchema.safeParse(template.definition);
   if (!outputFormat.success || !definition.success) { res.status(500).json({ error: "Template structure or output format is invalid" }); return; }
+  const savedFormat = parsed.data.outputFormat ?? outputFormat.data;
+  if (savedFormat !== outputFormat.data && !(savedFormat === "pdf" && outputFormat.data === "docx")) {
+    res.status(400).json({ error: "Ce format n’est pas disponible pour ce modèle." }); return;
+  }
   const departmentLinks = await templateDepartmentIds(template.id);
   if (departmentLinks.length && !departmentLinks.includes(parsed.data.draft.departmentId)) {
     res.status(403).json({ error: "This template is not assigned to the selected department" });
@@ -409,7 +425,7 @@ router.post(`${base}/documents/generated`, async (req, res): Promise<void> => {
   const uploaded = await readCompletedDocumentUpload(parsed.data.assetId, actor(res).id);
   if (!uploaded) { res.status(400).json({ error: "The upload is not available in private storage" }); return; }
   const file = validateDocumentImport(uploaded.asset.fileName, uploaded.asset.contentType, uploaded.bytes);
-  if (!file || file.extension !== outputFormat.data) {
+  if (!file || file.extension !== savedFormat) {
     res.status(400).json({ error: "The generated file does not match the template format" });
     return;
   }

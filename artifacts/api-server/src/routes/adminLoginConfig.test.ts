@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveAdminLoginPassword } from "./adminLoginConfig";
+import { matchesInitialAdministrator, resolveAdminLoginPassword } from "./adminLoginConfig";
 
 test("development admin login uses only its development password", () => {
   assert.equal(resolveAdminLoginPassword({
@@ -23,4 +23,16 @@ test("production admin login keeps its existing password configuration", () => {
     ADMIN_PASSWORD: "production-password",
     DEV_ADMIN_PASSWORD: "development-password",
   }), "production-password");
+});
+
+test("common sign-in preserves only the original uninitialised administrator credential", () => {
+  const initial = { email: "admin@somiren.local", role: "ADMIN", passwordHash: null };
+  const env = { NODE_ENV: "development", DEV_ADMIN_PASSWORD: "development-only-example", ADMIN_PASSWORD: "production-only-example" };
+  assert.equal(matchesInitialAdministrator(initial, "development-only-example", env), true);
+  assert.equal(matchesInitialAdministrator(initial, "production-only-example", env), false);
+  assert.equal(matchesInitialAdministrator(initial, "incorrect", env), false);
+  assert.equal(matchesInitialAdministrator({ ...initial, role: "COLLABORATOR" }, "development-only-example", env), false);
+  assert.equal(matchesInitialAdministrator({ ...initial, email: "named-admin@example.test" }, "development-only-example", env), false);
+  assert.equal(matchesInitialAdministrator({ ...initial, passwordHash: "existing-hash" }, "development-only-example", env), false);
+  assert.equal(matchesInitialAdministrator(initial, "", { NODE_ENV: "production", DEV_ADMIN_PASSWORD: "unused" }), false);
 });
