@@ -8,6 +8,7 @@ import { getApiBase } from "@/lib/api";
 import { C, Feedback, Field, GhostBtn, Input, PrimaryBtn, Select, Textarea } from "./shared";
 import { useAdminApi } from "./api";
 import { isDocxDocument } from "./word/LibraryWordActions";
+import PdfPreview from "@/components/documents/PdfPreview";
 
 export type DispatchDocument = {
   id: number; title: string; assetId: string | null; contentType?: string | null;
@@ -118,7 +119,7 @@ export default function DocumentDispatchDialog({ document, onClose, onSent }: {
         <Feedback msg={error} type="error" />
         {loading ? <p role="status">Préparation du document et des destinataires…</p> : !preview ? <GhostBtn onClick={() => setNonce(n => n + 1)}>Réessayer</GhostBtn> : <>
           {step === 0 && <div className="space-y-4">
-            {preview.url && <><iframe title="Fichier final à transmettre" src={preview.url} className="h-[52vh] w-full rounded-md border bg-slate-100" /><a href={preview.url} target="_blank" rel="noopener noreferrer" className="text-sm underline">Ouvrir le PDF dans un nouvel onglet</a></>}
+            {preview.url && <PdfPreview title="Fichier final à transmettre" url={preview.url} className="h-[52vh]" />}
             {preview.text !== undefined && <pre className="max-h-[52vh] overflow-auto whitespace-pre-wrap rounded-md border p-4 text-sm">{preview.text}</pre>}
             {preview.sheets?.map(sheet => <section key={sheet.name}><h3 className="mb-2 font-semibold">{sheet.name}</h3><div className="max-h-[40vh] overflow-auto border"><table className="w-full text-sm"><tbody>{sheet.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border p-2">{cell}</td>)}</tr>)}</tbody></table></div></section>)}
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} className="mt-0.5 h-4 w-4" />J’ai vérifié le document final avant de le transmettre.</label>

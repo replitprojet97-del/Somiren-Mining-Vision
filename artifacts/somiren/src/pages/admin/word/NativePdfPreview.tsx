@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import PdfPreview from "@/components/documents/PdfPreview";
 import { FileText, RefreshCw } from "lucide-react";
 import { C, Pill } from "../shared";
 import { errorMessage, fetchBlob } from "./wordApi";
@@ -59,7 +60,7 @@ export default function NativePdfPreview({ templateId, draft, blockedReason, nat
     <div className="relative bg-[#E9EEF4] p-3 sm:p-5">
       {blockedReason ? <div className="py-14 text-center"><FileText className="mx-auto mb-3" size={28} style={{ color: C.inkFaint }} /><p className="text-sm" style={{ color: C.inkSoft }}>{blockedReason}</p></div> :
         error ? <div role="alert" className="rounded-md border p-4 text-sm" style={{ color: C.red, background: "#FFF8F6", borderColor: "#E7C9C4" }}>{error}<button type="button" className="ml-2 underline" onClick={() => setNonce(n => n + 1)}>Réessayer</button></div> :
-          url ? <iframe data-testid="iframe-native-preview" title="Aperçu PDF du document Word" className="h-[75vh] w-full rounded border bg-white" src={url} style={{ opacity: loading ? 0.55 : 1, transition: "opacity .2s" }} /> :
+          url ? <div style={{ opacity: loading ? 0.55 : 1, transition: "opacity .2s" }}><PdfPreview url={url} title="Aperçu PDF du document" className="h-[75vh]" /></div> :
             <div className="mx-auto h-[60vh] max-w-[620px] animate-pulse rounded bg-white/70" aria-label="Génération de l’aperçu" />}
       {loading && url && <p className="absolute right-6 top-6 rounded bg-white px-2 py-1 text-[11px] shadow" style={{ color: C.inkSoft }}>Actualisation…</p>}
     </div>

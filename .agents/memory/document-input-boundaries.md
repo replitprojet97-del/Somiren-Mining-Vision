@@ -8,3 +8,9 @@ Les limites de saisie, du contrat API, de la validation métier et du parseur HT
 **Why:** Des essais du moteur de rendu seul ont masqué des refus du vrai formulaire par d’autres limites. Des blocs PDF insécables pouvaient aussi produire un fichier apparemment réussi dont le corps long avait disparu.
 
 **How to apply:** Lors d’un changement documentaire, exercer de vraies requêtes HTTP de taille normale, longue et excessive ; vérifier les erreurs JSON compréhensibles, l’absence de troncature du brouillon et la présence des derniers paragraphes dans le PDF multipage. Ne pas conclure à partir de la seule existence d’un fichier exporté.
+
+L’aperçu intégré doit afficher les pages du véritable PDF produit, sans dépendre d’un lecteur PDF natif du navigateur.
+
+**Why:** Un fichier valide pouvait apparaître comme une simple icône « Open » dans l’iframe, sans montrer les pages, notamment dans les navigateurs de test et sur mobile.
+
+**How to apply:** Garder un rendu PDF côté navigateur avec pagination et un lien vers le fichier original ; vérifier des pixels effectivement dessinés et la navigation entre pages, pas seulement le statut HTTP ou la signature du fichier.
