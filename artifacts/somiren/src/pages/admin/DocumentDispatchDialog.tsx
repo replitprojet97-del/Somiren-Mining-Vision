@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDispatchAdminDocument } from "@workspace/api-client-react";
 import { Check, Eye, FileCheck2, FileText, Send } from "lucide-react";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -50,7 +49,6 @@ export default function DocumentDispatchDialog({
   const primaryDoc = docs[0];
 
   const api = useAdminApi();
-  const dispatch = useDispatchAdminDocument();
   const batchRequestIds = useRef<Record<number, string>>({});
   const [step, setStep] = useState(0);
   const [checked, setChecked] = useState(false);
@@ -169,29 +167,26 @@ export default function DocumentDispatchDialog({
           batchRequestIds.current[doc.id] = crypto.randomUUID();
         }
         const shouldCreateTaskNow = mode === "create" && i === 0;
-        const receipt = await dispatch.mutateAsync({
-          id: doc.id,
-          data: {
-            requestId: batchRequestIds.current[doc.id],
-            expectedAssetId: doc.assetId,
-            instruction,
-            recipients: recipients.map(p => ({
-              collaboratorId: p.id,
-              caseId: recipients.length === 1 && caseId ? Number(caseId) : null,
-              taskId: mode === "link"
-                ? Number(taskId)
-                : (mode === "create" && i > 0 ? (createdTaskByCollaborator.get(p.id) ?? null) : null),
-            })),
-            ...(shouldCreateTaskNow ? {
-              newTask: {
-                title: taskTitle.trim(),
-                description: instruction,
-                priority,
-                dueAt: dueAt ? new Date(`${dueAt}T17:00:00`).toISOString() : null,
-              },
-            } : {}),
-          },
-        });
+        const receipt = (await api.post(`/admin/document-management/documents/${doc.id}/dispatch`, {
+          requestId: batchRequestIds.current[doc.id],
+          expectedAssetId: doc.assetId,
+          instruction,
+          recipients: recipients.map(p => ({
+            collaboratorId: p.id,
+            caseId: recipients.length === 1 && caseId ? Number(caseId) : null,
+            taskId: mode === "link"
+              ? Number(taskId)
+              : (mode === "create" && i > 0 ? (createdTaskByCollaborator.get(p.id) ?? null) : null),
+          })),
+          ...(shouldCreateTaskNow ? {
+            newTask: {
+              title: taskTitle.trim(),
+              description: instruction,
+              priority,
+              dueAt: dueAt ? new Date(`${dueAt}T17:00:00`).toISOString() : null,
+            },
+          } : {}),
+        })) as { deliveries: Array<{ collaboratorId: number; documentId: number; assignmentId: number; taskId: number | null }> };
         if (shouldCreateTaskNow) {
           for (const d of receipt.deliveries) {
             if (d.taskId) createdTaskByCollaborator.set(d.collaboratorId, d.taskId);
