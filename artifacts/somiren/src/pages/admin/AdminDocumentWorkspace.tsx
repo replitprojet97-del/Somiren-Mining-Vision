@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { getApiBase } from "@/lib/api";
 import { uploadPrivateFile, openPrivateMedia, downloadPrivateMedia } from "@/lib/private-media";
-import { C, Feedback, Field, GhostBtn, Input, PrimaryBtn, SectionCard, Select, Textarea, Pill } from "./shared";
+import { C, Feedback, Field, GhostBtn, Input, PrimaryBtn, SectionCard, Select, Textarea, Pill, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import { MAX_DOC_BYTES } from "@/types/media";
 import letterhead from "@/assets/somiren-letterhead.png";
@@ -80,6 +80,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   const [dispatchDocument, setDispatchDocument] = useState<DispatchDocument | null>(null);
   const [cases, setCases] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
+  const [collaborators, setCollaborators] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
@@ -96,7 +97,10 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   const [importDepartmentId, setImportDepartmentId] = useState<number | "">("");
   const [importCaseId, setImportCaseId] = useState<number | "">("");
   const [importTaskId, setImportTaskId] = useState<number | "">("");
-  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importRecipientId, setImportRecipientId] = useState<number | "">("");
+  const [importInstruction, setImportInstruction] = useState("");
+  const [importFiles, setImportFiles] = useState<File[]>([]);
+  const [importProgress, setImportProgress] = useState("");
   const [busyId, setBusyId] = useState<number | string | null>(null);
   const [preview, setPreview] = useState<{ id: number; data: any } | null>(null);
   const [search, setSearch] = useState("");
@@ -105,18 +109,20 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   const refresh = async () => {
     setLoadError("");
     try {
-      const [d, t, f, c, taskList] = await Promise.all([
+      const [d, t, f, c, taskList, collabList] = await Promise.all([
         api.get("/admin/document-management/departments"),
         api.get("/admin/document-management/templates"),
         api.get("/admin/document-management/documents"),
         api.get("/admin/cases"),
         api.get("/admin/tasks"),
+        api.get("/admin/collaborators").catch(() => ({ collaborators: [] })),
       ]);
       setDepartments(rows(d, ["departments"]));
       setTemplates(rows(t, ["templates"]));
       setDocuments(rows(f, ["documents", "files"]));
       setCases(rows(c, ["cases"]).map((item: any) => item.case ?? item));
-      setTasks(rows(taskList, ["tasks"]));
+      setTasks(rows(taskList, ["tasks"]).map((item: any) => item.task ?? item));
+      setCollaborators(rows(collabList, ["collaborators"]).filter((u: any) => u.role !== "ADMIN"));
     } catch (e) { setLoadError(errorText(e)); }
     finally { setLoading(false); }
   };
@@ -280,22 +286,63 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   };
 
   const importDocument = async () => {
-    if (!importFile) { setError("Choisissez un fichier à importer."); return; }
-    if (importFile.size > MAX_DOC_BYTES) { setError("Fichier trop volumineux (20 Mo maximum)."); return; }
-    if (!importDepartmentId || !importCategory.trim()) { setError("Sélectionnez un service et une catégorie pour le fichier."); return; }
+    if (!importFiles.length) { setError("Choisissez au moins un fichier à importer."); return; }
+    const oversized = importFiles.find(file => file.size > MAX_DOC_BYTES);
+    if (oversized) { setError(`Le fichier « ${oversized.name} » dépasse 20 Mo.`); return; }
+    if (!importDepartmentId || !importCategory.trim()) { setError("Sélectionnez un service et une catégorie pour les fichiers."); return; }
+    const recipient = importRecipientId ? collaborators.find(c => c.id === Number(importRecipientId)) : null;
+    const selectedTask = importTaskId ? tasks.find(t => t.id === Number(importTaskId)) : null;
+    const selectedCase = importCaseId ? cases.find(c => c.id === Number(importCaseId)) : null;
+    if (recipient && selectedTask && selectedTask.assigneeId !== recipient.id) {
+      setError(`La tâche sélectionnée est attribuée à un autre collaborateur. Choisissez le destinataire de cette tâche ou désélectionnez-la.`);
+      return;
+    }
+    if (recipient && selectedCase && selectedCase.assigneeId !== recipient.id) {
+      setError(`Le dossier sélectionné est attribué à un autre collaborateur. Choisissez le titulaire de ce dossier ou désélectionnez-le.`);
+      return;
+    }
     setBusyId("import"); setError(""); setNotice("");
+    let importedCount = 0;
+    let sentCount = 0;
     try {
-      const assetId = await uploadPrivateFile(importFile, "document", importFile.name);
-      await api.post("/admin/document-management/documents/import", {
-        assetId, title: importTitle.trim() || importFile.name, reference: importReference.trim(),
-        departmentId: Number(importDepartmentId), category: importCategory.trim(),
-        caseId: importCaseId || null, taskId: importTaskId || null,
-      });
-      setImportFile(null); setImportTitle(""); setImportCategory(""); setImportReference("");
+      for (let i = 0; i < importFiles.length; i++) {
+        const file = importFiles[i];
+        setImportProgress(`${i + 1}/${importFiles.length}`);
+        const assetId = await uploadPrivateFile(file, "document", file.name);
+        const docTitle = importFiles.length === 1
+          ? (importTitle.trim() || file.name)
+          : (importTitle.trim() ? `${importTitle.trim()} — ${file.name}` : file.name);
+        const saved = await api.post("/admin/document-management/documents/import", {
+          assetId, title: docTitle, reference: importReference.trim(),
+          departmentId: Number(importDepartmentId), category: importCategory.trim(),
+          caseId: importCaseId || null, taskId: importTaskId || null,
+        });
+        importedCount++;
+        if (recipient && saved?.document?.id) {
+          await api.post(`/admin/document-management/documents/${saved.document.id}/dispatch`, {
+            requestId: crypto.randomUUID(),
+            expectedAssetId: assetId,
+            instruction: importInstruction.trim(),
+            recipients: [{
+              collaboratorId: recipient.id,
+              caseId: importCaseId ? Number(importCaseId) : null,
+              taskId: importTaskId ? Number(importTaskId) : null,
+            }],
+          });
+          sentCount++;
+        }
+      }
+      setImportFiles([]); setImportTitle(""); setImportCategory(""); setImportReference("");
       setImportDepartmentId(""); setImportCaseId(""); setImportTaskId("");
-      setNotice("Fichier importé dans la bibliothèque."); await refresh();
+      setImportRecipientId(""); setImportInstruction("");
+      setNotice(
+        recipient
+          ? `${importedCount} fichier${importedCount > 1 ? "s" : ""} importé${importedCount > 1 ? "s" : ""} dans la bibliothèque et envoyé${sentCount > 1 ? "s" : ""} à ${recipient.fullName}.`
+          : `${importedCount} fichier${importedCount > 1 ? "s" : ""} importé${importedCount > 1 ? "s" : ""} dans la bibliothèque.`,
+      );
+      await refresh();
     } catch (e) { setError(errorText(e)); }
-    finally { setBusyId(null); }
+    finally { setImportProgress(""); setBusyId(null); }
   };
 
   const openDocumentPreview = async (doc: any) => {
@@ -470,29 +517,82 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
     </SectionCard>}
 
     {tab === "library" && <div className="space-y-4">
-      <SectionCard title="Importer un fichier" action={<Pill tone="neutral">Téléversement privé</Pill>}>
+      <SectionCard title="Importer un ou plusieurs fichiers" action={<Pill tone="neutral">Téléversement privé · Lot pris en charge</Pill>}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Fichier à importer *"><Input aria-label="Fichier à importer" type="file" accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e: any) => {
-            const file = e.target.files?.[0] || null;
-            if (file && file.size > MAX_DOC_BYTES) { setError("Fichier trop volumineux (20 Mo maximum)."); e.target.value = ""; setImportFile(null); return; }
-            if (file && !/\.(pdf|docx|xlsx)$/i.test(file.name)) { setError("Formats autorisés : PDF, DOCX et XLSX."); e.target.value = ""; setImportFile(null); return; }
-            setError(""); setImportFile(file);
-          }} /></Field>
-          <Field label="Titre affiché"><Input aria-label="Titre affiché" value={importTitle} onChange={(e: any) => setImportTitle(e.target.value)} placeholder={importFile?.name || "Titre du document"} /></Field>
+          <Field label="Fichier(s) à importer * (lot possible)"><Input aria-label="Fichiers à importer" type="file" multiple accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e: any) => {
+            const chosen: File[] = Array.from(e.target.files || []);
+            if (!chosen.length) return;
+            const invalid = chosen.find(f => !/\.(pdf|docx|xlsx)$/i.test(f.name));
+            if (invalid) { setError(`Format non autorisé pour « ${invalid.name} » (PDF, DOCX et XLSX uniquement).`); e.target.value = ""; return; }
+            const tooBig = chosen.find(f => f.size > MAX_DOC_BYTES);
+            if (tooBig) { setError(`Le fichier « ${tooBig.name} » dépasse 20 Mo.`); e.target.value = ""; return; }
+            setError("");
+            setImportFiles(prev => {
+              const existingKeys = new Set(prev.map(f => `${f.name}:${f.size}`));
+              return [...prev, ...chosen.filter(f => !existingKeys.has(`${f.name}:${f.size}`))];
+            });
+            e.target.value = "";
+          }} data-testid="input-library-import-files" /></Field>
+          <Field label={importFiles.length > 1 ? "Préfixe de titre (optionnel)" : "Titre affiché"}><Input aria-label="Titre affiché" value={importTitle} onChange={(e: any) => setImportTitle(e.target.value)} placeholder={importFiles.length === 1 ? importFiles[0].name : importFiles.length > 1 ? "Ex. Lot Audit 2026" : "Titre du document"} /></Field>
+          {importFiles.length > 0 && (
+            <div className="sm:col-span-2 flex flex-wrap gap-2 rounded-md border p-2.5" style={{ borderColor: C.line, background: "#F8FAFC" }} data-testid="library-import-file-list">
+              {importFiles.map((file, idx) => (
+                <span key={`${file.name}-${idx}`} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-medium shadow-xs" style={{ border: `1px solid ${C.line}`, color: C.ink }}>
+                  <FileText size={12} aria-hidden="true" style={{ color: C.navy }} />
+                  <span className="max-w-[220px] truncate">{file.name}</span>
+                  <span style={{ color: C.inkSoft }}>({Math.max(1, Math.round(file.size / 1024))} Ko)</span>
+                  <button type="button" aria-label={`Retirer ${file.name}`} onClick={() => setImportFiles(prev => prev.filter((_, i) => i !== idx))} className="ml-0.5 rounded-full p-0.5 hover:bg-slate-100"><X size={12} /></button>
+                </span>
+              ))}
+            </div>
+          )}
           <Field label="Référence"><Input aria-label="Référence du fichier importé" value={importReference} onChange={(e: any) => setImportReference(e.target.value)} /></Field>
           <Field label="Catégorie *"><Input aria-label="Catégorie" required value={importCategory} onChange={(e: any) => setImportCategory(e.target.value)} placeholder="Rapport, contrat, procédure…" /></Field>
-          <Field label="Service *"><Select aria-label="Service du fichier importé" required value={importDepartmentId} onChange={(e: any) => setImportDepartmentId(e.target.value ? Number(e.target.value) : "")}>
-            <option value="">Sélectionner un service…</option>{activeDepartments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </Select></Field>
+          <Field label="Service *">
+            <Select aria-label="Service du fichier importé" required value={importDepartmentId} onChange={(e: any) => setImportDepartmentId(e.target.value ? Number(e.target.value) : "")} data-testid="select-library-service">
+              <option value="">Sélectionner un service…</option>{activeDepartments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+            {!activeDepartments.length && (
+              <button type="button" onClick={() => setTab("departments")} className="mt-1 text-xs underline" style={{ color: C.accent }}>
+                Aucun service actif — cliquer ici pour en créer un
+              </button>
+            )}
+          </Field>
           <Field label="Dossier associé"><Select aria-label="Dossier du fichier importé" value={importCaseId} onChange={(e: any) => changeCase(e.target.value, true)}>
             <option value="">Aucun dossier</option>{cases.map(item => <option key={item.id} value={item.id}>{item.title}{item.reference ? ` · ${item.reference}` : ""}</option>)}
           </Select></Field>
-          <Field label="Tâche associée"><Select aria-label="Tâche du fichier importé" value={importTaskId} onChange={(e: any) => setImportTaskId(e.target.value ? Number(e.target.value) : "")}>
+          <Field label="Tâche associée"><Select aria-label="Tâche du fichier importé" value={importTaskId} onChange={(e: any) => {
+            const nextId = e.target.value ? Number(e.target.value) : "";
+            setImportTaskId(nextId);
+            if (nextId) {
+              const matched = tasks.find(t => t.id === nextId);
+              if (matched?.assigneeId && !importRecipientId) setImportRecipientId(matched.assigneeId);
+            }
+          }} data-testid="select-library-task">
             <option value="">Aucune tâche</option>{importTasks.map(task => <option key={task.id} value={task.id}>{task.title}{task.caseTitle ? ` · ${task.caseTitle}` : ""}</option>)}
           </Select></Field>
-          <div className="flex items-end"><PrimaryBtn icon={Upload} disabled={!importFile || !activeDepartments.length || busyId === "import"} onClick={importDocument}>{busyId === "import" ? "Importation…" : "Importer dans la bibliothèque"}</PrimaryBtn></div>
+          <Field label="Envoyer directement à un collaborateur (optionnel)">
+            <Select aria-label="Collaborateur destinataire" value={importRecipientId} onChange={(e: any) => setImportRecipientId(e.target.value ? Number(e.target.value) : "")} data-testid="select-library-recipient">
+              <option value="">Ne pas envoyer (bibliothèque uniquement)</option>
+              {collaborators.map(c => <option key={c.id} value={c.id}>{collaboratorOptionLabel(c)}</option>)}
+            </Select>
+          </Field>
+          {importRecipientId !== "" && (
+            <Field label="Consigne d’envoi (optionnelle)" full>
+              <Input aria-label="Consigne d’envoi" value={importInstruction} onChange={(e: any) => setImportInstruction(e.target.value)} placeholder="Précisez ce que le collaborateur doit faire avec ce lot de fichiers…" data-testid="input-library-instruction" />
+            </Field>
+          )}
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs" style={{ color: C.inkSoft }}>PDF, DOCX et XLSX, 20 Mo max par fichier. Sélectionnez plusieurs fichiers pour les importer et les envoyer en lot.</p>
+            <PrimaryBtn icon={importRecipientId ? Send : Upload} disabled={!importFiles.length || !activeDepartments.length || busyId === "import"} onClick={importDocument} data-testid="button-library-import">
+              {busyId === "import"
+                ? `Importation ${importProgress}…`
+                : importRecipientId
+                  ? `Importer et envoyer${importFiles.length > 1 ? ` (${importFiles.length} fichiers)` : ""}`
+                  : `Importer dans la bibliothèque${importFiles.length > 1 ? ` (${importFiles.length} fichiers)` : ""}`}
+            </PrimaryBtn>
+          </div>
         </div>
-        <p className="mt-3 text-xs" style={{ color: C.inkSoft }}>PDF, DOCX et XLSX, 20 Mo maximum. Les fichiers sont contrôlés côté serveur avant validation.</p>
       </SectionCard>
       <SectionCard title="Bibliothèque documentaire" action={<Input aria-label="Rechercher dans la bibliothèque" value={search} onChange={(e: any) => setSearch(e.target.value)} placeholder="Rechercher un fichier…" />}>
         {!filteredDocs.length ? <EmptyMessage title={documents.length ? "Aucun résultat" : "La bibliothèque est vide"} detail={documents.length ? "Essayez un autre terme de recherche." : "Les fichiers importés et documents générés apparaîtront ici."} /> :

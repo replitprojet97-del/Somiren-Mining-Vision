@@ -133,7 +133,7 @@ export default function AdminShell({ profile, onLogout }: any) {
           onLogout={onLogout}
         />
         <main id="admin-main" className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 lg:p-8">
-          <div className="adm-content mx-auto pb-10">
+          <div className="adm-content mx-auto pb-24">
             {renderContent()}
           </div>
         </main>

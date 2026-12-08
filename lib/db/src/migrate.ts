@@ -232,6 +232,19 @@ async function migrate() {
       CREATE UNIQUE INDEX IF NOT EXISTS workspace_departments_name_lower_idx
         ON workspace_departments (lower(name));
 
+      INSERT INTO workspace_departments (name, description, is_active)
+      SELECT v.name, v.description, TRUE
+      FROM (VALUES
+        ('Direction générale', 'Pilotage exécutif, décisions stratégiques et validation institutionnelle'),
+        ('Opérations minières', 'Exploitation, géologie, production et suivi des sites'),
+        ('Administration & Finances', 'Gestion budgétaire, comptabilité, trésorerie et paie'),
+        ('Juridique & Conformité', 'Contrats, titres miniers, concessions et conformité réglementaire'),
+        ('Ressources humaines', 'Gestion du personnel, contrats de travail et recrutement'),
+        ('Logistique & Achats', 'Approvisionnement, équipements, transport et fournisseurs')
+      ) AS v(name, description)
+      WHERE NOT EXISTS (SELECT 1 FROM workspace_departments)
+      ON CONFLICT (lower(name)) DO NOTHING;
+
       CREATE TABLE IF NOT EXISTS workspace_document_templates (
         id SERIAL PRIMARY KEY,
         title TEXT NOT NULL,
