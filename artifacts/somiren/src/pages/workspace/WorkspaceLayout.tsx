@@ -96,7 +96,7 @@ export default function WorkspaceLayout() {
           <PersistentVideoView key={me.id} />
         </main>
       </div>
-      <SomirenAssistant />
+      <SomirenAssistant key={me.id} />
     </div>
   );
 }

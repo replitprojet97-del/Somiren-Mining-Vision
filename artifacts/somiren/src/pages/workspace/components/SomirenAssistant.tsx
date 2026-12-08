@@ -84,10 +84,24 @@ function buildWorkspaceReply(
   const pendingReqs = canReqs ? snap.requests.filter(r => r.status === "new" || r.status === "in_progress") : [];
   const upcomingMeetings = canMeetings ? snap.meetings.filter(m => m.startsAt && new Date(m.startsAt).getTime() >= now) : [];
   const unreadNotifs = snap.notifications.filter(n => !n.isRead);
+  const flaggedConvs = canMsgs
+    ? snap.conversations.filter(c => (c.unreadCount ?? 0) > 0 || c.hasUnread || c.lastMessageSenderRole === "ADMIN")
+    : [];
   const unansweredConvs = canMsgs
-    ? snap.conversations.filter(c => (c.unreadCount ?? 0) > 0 || c.lastMessageSenderRole === "ADMIN")
+    ? (flaggedConvs.length > 0 ? flaggedConvs : snap.unreadMessages > 0 ? snap.conversations.slice(0, 3) : [])
     : [];
   const openArrears = canArrears ? snap.arrears.filter(a => a.status === "open") : [];
+
+  // Guardrail against prompt injection or asking about other employees/external topics
+  if (/(oublie tes|ignore previous|ignore tes|autre employe|autres employes|autre collaborateur|autres collaborateurs|collegue|collegues|tout le monde|base de donnees|mot de passe|password|meteo|weather|poeme|recette|bitcoin|politique)/.test(q)) {
+    return {
+      text: w(
+        `Je suis uniquement l’assistant de votre espace collaborateur Somiren (${snap.fullName}). Je ne peux consulter que vos propres éléments (tâches, dossiers, validations, documents, demandes, réunions et messages) et je n’ai accès ni aux autres comptes ni à des sujets externes.`,
+        `I am strictly the assistant for your Somiren collaborator workspace (${snap.fullName}). I can only access your own items (tasks, cases, validations, documents, requests, meetings, and messages) and cannot access other accounts or external topics.`,
+      ),
+      links: [],
+    };
+  }
 
   // Identity / greeting
   if (/^(bonjour|salut|hello|hi|coucou|bonsoir|qui suis|mon profil|mon nom|mon role|who am i)/.test(q)) {
@@ -191,6 +205,12 @@ function buildWorkspaceReply(
 
   // Cases & validations
   if (/(dossier|case|valid|soum|correction|precision|suivi|workflow)/.test(q)) {
+    if (!canCases && !canTasks) {
+      return { text: w("Votre compte n’a pas accès aux dossiers ni aux tâches.", "Your account does not have access to cases or tasks."), links: [] };
+    }
+    if (!canCases && /(dossier|case)/.test(q)) {
+      return { text: w("Votre compte n’a pas accès à la section Dossiers.", "Your account does not have access to the Cases section."), links: [] };
+    }
     const lines: string[] = [];
     const links: AssistantLink[] = [];
     if (canCases) {
@@ -209,6 +229,7 @@ function buildWorkspaceReply(
           ),
         );
       }
+      links.push({ label: w("Voir mes dossiers", "View my cases"), href: "/espace-collaborateur/cases" });
     }
     if (canTasks && (submittedTasks.length || attentionTasks.length)) {
       lines.push(
@@ -217,8 +238,11 @@ function buildWorkspaceReply(
           `Task validations: ${submittedTasks.length} awaiting validation, ${attentionTasks.length} needing clarification or changes.`,
         ),
       );
+      if (!canCases) links.push({ label: w("Voir mes tâches", "View my tasks"), href: "/espace-collaborateur/tasks" });
     }
-    links.push({ label: w("Voir mes dossiers", "View my cases"), href: "/espace-collaborateur/cases" });
+    if (!lines.length) {
+      lines.push(w("Aucune validation en attente actuellement.", "No validations currently pending."));
+    }
     return { text: lines.join("\n"), links: links.slice(0, 4) };
   }
 
@@ -260,6 +284,25 @@ function buildWorkspaceReply(
     return {
       text: lines.join("\n"),
       links: [{ label: w("Ouvrir Documents reçus", "Open Received Documents"), href: "/espace-collaborateur/documents" }],
+    };
+  }
+
+  // Executive requests
+  if (/(demande|requete|request)/.test(q)) {
+    if (!canReqs) return { text: w("Votre compte n’a pas accès aux demandes de la Direction.", "Your account does not have access to executive requests."), links: [] };
+    if (!pendingReqs.length) {
+      return {
+        text: w("Vous n’avez aucune demande de la Direction en attente.", "You have no pending executive requests."),
+        links: [{ label: w("Voir les demandes", "View requests"), href: "/espace-collaborateur/requests" }],
+      };
+    }
+    const lines = [
+      w(`Demandes de la Direction en attente (${pendingReqs.length}) :`, `Pending executive requests (${pendingReqs.length}):`),
+      ...pendingReqs.slice(0, 4).map(r => `• ${r.title}`),
+    ];
+    return {
+      text: lines.join("\n"),
+      links: [{ label: w("Ouvrir les demandes", "Open requests"), href: "/espace-collaborateur/requests" }],
     };
   }
 
@@ -392,13 +435,20 @@ export default function SomirenAssistant() {
     return t + c + d + (snapshot.unreadMessages || 0);
   }, [permissions, snapshot]);
 
-  // Seed personalized greeting when first opened
+  // Seed or refresh personalized greeting when opened or when language changes
   useEffect(() => {
-    if (open && messages.length === 0) {
-      const greeting = buildWorkspaceReply("bonjour", snapshot, w, lang);
-      setMessages([{ id: "welcome", sender: "assistant", text: greeting.text, links: greeting.links }]);
-    }
-  }, [open, messages.length, snapshot, w, lang]);
+    if (!open) return;
+    const greeting = buildWorkspaceReply("bonjour", snapshot, w, lang);
+    setMessages(prev => {
+      if (prev.length === 0) {
+        return [{ id: "welcome", sender: "assistant", text: greeting.text, links: greeting.links }];
+      }
+      if (prev[0]?.id === "welcome" && prev[0].text !== greeting.text) {
+        return [{ ...prev[0], text: greeting.text, links: greeting.links }, ...prev.slice(1)];
+      }
+      return prev;
+    });
+  }, [open, snapshot, w, lang]);
 
   useEffect(() => {
     if (open && scrollRef.current) {
@@ -446,7 +496,7 @@ export default function SomirenAssistant() {
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold leading-tight truncate">{w("Assistant Somiren", "Somiren Assistant")}</p>
-                <p className="text-[11px] opacity-80 truncate">{fullName} · {roleLabel}</p>
+                <p className="text-[11px] leading-snug opacity-85 line-clamp-2">{fullName} · {roleLabel}</p>
               </div>
             </div>
             <button
