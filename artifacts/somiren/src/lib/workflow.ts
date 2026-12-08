@@ -26,5 +26,5 @@ export function workflowActionLabel(action: string, w: Translate = fr => fr): st
 }
 
 export function safeNotificationPath(value: unknown): string | null {
-  return typeof value === "string" && /^\/(?:espace-collaborateur\/(?:tasks|cases)\?item=\d+|admin\?view=(?:tasks|cases)&item=\d+)$/.test(value) ? value : null;
+  return typeof value === "string" && /^\/(?:espace-collaborateur\/(?:(?:tasks|cases)(?:\?item=\d+)?|finance|documents|messages|meetings|requests)|admin\?view=(?:tasks|cases)&item=\d+)$/.test(value) ? value : null;
 }

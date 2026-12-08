@@ -1,14 +1,4 @@
-import { randomBytes, scrypt as scryptCallback } from "node:crypto";
-import { promisify } from "node:util";
 import { pool } from "./index.js";
-
-const scrypt = promisify(scryptCallback);
-
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString("hex");
-  const derived = await scrypt(password, salt, 64) as Buffer;
-  return `scrypt:${salt}:${derived.toString("hex")}`;
-}
 
 async function migrate() {
   const client = await pool.connect();
@@ -433,51 +423,6 @@ async function migrate() {
         JSON.stringify(["workspace:read", "workspace:write", "VIEW_ASSIGNED_CASES", "MANAGE_ASSIGNED_CASES", "VIEW_ASSIGNED_TASKS", "MANAGE_ASSIGNED_TASKS", "VIEW_EXECUTIVE_REQUESTS", "MANAGE_ASSIGNED_REQUESTS", "VIEW_ASSIGNED_DOCUMENTS", "DOWNLOAD_ALLOWED_DOCUMENTS", "SUBMIT_DOCUMENTS", "USE_INTERNAL_MESSAGING", "PARTICIPATE_IN_MEETINGS"]),
       ],
     );
-    const allowedEmail = process.env.NURIA_EMAIL?.trim().toLowerCase();
-    if (allowedEmail) {
-      await client.query(
-        `INSERT INTO collaborators (email, full_name, role, permissions)
-         VALUES ($1, $2, $3, $4::jsonb)
-         ON CONFLICT (email) DO NOTHING`,
-        [
-          allowedEmail,
-          "Nuria Molero Rodriguez",
-           "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR",
-           JSON.stringify(["workspace:read", "workspace:write"]),
-        ],
-      );
-      const initialPassword = process.env.NURIA_INITIAL_PASSWORD;
-      if (initialPassword) {
-        if (initialPassword.length < 12) {
-          throw new Error("NURIA_INITIAL_PASSWORD must contain at least 12 characters");
-        }
-        const passwordHash = await hashPassword(initialPassword);
-        await client.query(
-          `UPDATE collaborators
-           SET password_hash = $1, must_change_password = FALSE, updated_at = NOW()
-           WHERE email = $2 AND password_hash IS NULL`,
-          [passwordHash, allowedEmail],
-        );
-      } else {
-        const passwordStatus = await client.query(
-          `SELECT password_hash IS NOT NULL AS configured FROM collaborators WHERE email = $1`,
-          [allowedEmail],
-        );
-        if (!passwordStatus.rows[0]?.configured) {
-          console.warn("NURIA_INITIAL_PASSWORD is not configured; the collaborator cannot sign in until an initial password is provisioned.");
-        }
-      }
-      if (allowedEmail) {
-        await client.query(
-          `UPDATE collaborators SET role = 'EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR',
-           permissions = (SELECT jsonb_agg(DISTINCT value) FROM jsonb_array_elements_text(collaborators.permissions || $1::jsonb) AS value),
-           updated_at = NOW() WHERE email = $2`,
-          [JSON.stringify(["VIEW_ASSIGNED_CASES","MANAGE_ASSIGNED_CASES","VIEW_ASSIGNED_TASKS","MANAGE_ASSIGNED_TASKS","VIEW_EXECUTIVE_REQUESTS","MANAGE_ASSIGNED_REQUESTS","VIEW_ASSIGNED_DOCUMENTS","DOWNLOAD_ALLOWED_DOCUMENTS","UPLOAD_DOCUMENTS","SUBMIT_DOCUMENTS","USE_INTERNAL_MESSAGING","PARTICIPATE_IN_MEETINGS","VIEW_OWN_FINANCIAL_INFORMATION","VIEW_OWN_PAYMENT_HISTORY","VIEW_OWN_ARREARS","VIEW_OWN_PAYMENT_REQUIREMENTS","SUBMIT_PAYMENT_DOCUMENTS"]), allowedEmail],
-        );
-      }
-    } else {
-      console.warn("NURIA_EMAIL is not configured; workspace access remains disabled.");
-    }
     console.log("Migration completed successfully.");
   } finally {
     client.release();

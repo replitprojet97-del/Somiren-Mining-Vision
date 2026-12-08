@@ -287,13 +287,18 @@ export default function MessageThread({ messages, isMine, onSend, mode, loading,
                     <article
                       onClick={canDeleteMessages && selectMode ? () => toggleSelect(m.id) : undefined}
                       className={`max-w-[88%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed shadow-[0_1px_0_rgba(14,34,51,0.04)] sm:max-w-[75%] ${canDeleteMessages && selectMode ? "cursor-pointer" : ""}`}
-                      style={{
-                        background: mine ? COPPER_SOFT : "#FFFFFF",
-                        color: INK,
-                        border: `1px solid ${canDeleteMessages && selectMode && selectedIds.includes(m.id) ? COPPER : mine ? "#E8D5C2" : LINE}`,
-                        borderLeft: mine ? undefined : `3px solid ${COPPER}`,
-                        outline: canDeleteMessages && selectMode && selectedIds.includes(m.id) ? `2px solid ${COPPER}` : undefined,
-                      }}>
+                      style={(() => {
+                        const borderColor = canDeleteMessages && selectMode && selectedIds.includes(m.id) ? COPPER : mine ? "#E8D5C2" : LINE;
+                        return {
+                          background: mine ? COPPER_SOFT : "#FFFFFF",
+                          color: INK,
+                          borderTop: `1px solid ${borderColor}`,
+                          borderRight: `1px solid ${borderColor}`,
+                          borderBottom: `1px solid ${borderColor}`,
+                          borderLeft: mine ? `1px solid ${borderColor}` : `3px solid ${COPPER}`,
+                          outline: canDeleteMessages && selectMode && selectedIds.includes(m.id) ? `2px solid ${COPPER}` : undefined,
+                        };
+                      })()}>
                       {showSender && (
                         <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: COPPER }} data-testid={`text-sender-service-${m.id}`}>
                           {directionLabel(m)}

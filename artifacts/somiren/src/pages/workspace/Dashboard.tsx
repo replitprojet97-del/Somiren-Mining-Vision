@@ -141,9 +141,7 @@ export default function Dashboard() {
   const [failedPortrait, setFailedPortrait] = useState<string | null>(null);
   const name = profile?.fullName || w("Collaborateur", "Collaborator");
   const role = workspaceRoleLabel(profile?.role, lang);
-  const matchingPortraitPersona = name.trim().toLocaleLowerCase("fr-FR") === "nuria molero rodriguez"
-    && profile?.role === "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR";
-  const portraitSource = profilePhoto.photo?.url || (matchingPortraitPersona && profilePhoto.referencePortrait && profilePhoto.isReady && !profilePhoto.removed
+  const portraitSource = profilePhoto.photo?.url || (profilePhoto.referencePortrait && profilePhoto.isReady && !profilePhoto.removed
     ? imagePath("profile-reference.jpg") : null);
   const upcomingMeetings = useMemo(
     () => meetings.filter((meeting: any) => new Date(meeting.startsAt).getTime() >= now.getTime()),
@@ -187,7 +185,7 @@ export default function Dashboard() {
         <div className="sr-welcome-copy">
           <h1 data-testid="text-dashboard-user-name">{name}</h1>
           <b>{role}</b>
-          <p>{matchingPortraitPersona
+          <p>{profile?.role === "EXECUTIVE_ASSISTANT_STRATEGIC_ADVISOR"
             ? w("Coordination, organisation et soutien stratégique au service de la Direction.", "Coordination, organisation and strategic support for Executive Management.")
             : w("Votre espace sécurisé pour consulter vos dossiers, réunions et informations confidentielles.", "Your secure space to access your cases, meetings and confidential information.")}</p>
         </div>
