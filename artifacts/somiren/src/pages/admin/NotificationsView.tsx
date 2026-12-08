@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Bell, CheckCheck } from "lucide-react";
 import { C, SectionCard, GhostBtn, Pill, SkeletonRows, EmptyState } from "./shared";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
@@ -12,6 +13,14 @@ export default function NotificationsView() {
   const mark = useAdminMarkNotificationRead();
   const markAll = useAdminMarkAllNotificationsRead();
   const unread = (data || []).filter((n: any) => !n.isRead).length;
+  const autoMarkedRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (unread > 0 && !markAll.isPending && autoMarkedRef.current !== unread) {
+      autoMarkedRef.current = unread;
+      markAll.mutate();
+    }
+  }, [unread, markAll]);
   return (
     <SectionCard title={`Notifications privées${unread ? ` (${unread} non lues)` : ""}`}
       action={<GhostBtn icon={CheckCheck} onClick={() => markAll.mutate()} disabled={!unread || markAll.isPending}>Tout marquer comme lu</GhostBtn>}>

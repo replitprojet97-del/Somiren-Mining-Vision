@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Search } from "lucide-react";
 import { C } from "@/lib/theme";
 import { Pill, priorityTone, EmptyState } from "./components/UI";
@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
 import ReturnDocumentDialog from "./components/ReturnDocumentDialog";
+import { markIdsSeen } from "@/lib/seen-items";
 
 export default function Inbox() {
   const { w, dateLocale, locale, lang, formatDateTime: localDateTime } = useWorkspaceLocale();
@@ -21,6 +22,12 @@ export default function Inbox() {
   const canReturn = canSubmit && me.data?.permissions?.includes("UPLOAD_DOCUMENTS")
     && me.data?.permissions?.includes("workspace:write");
   const filtered = (docs || []).filter((d: any) => [d.document.title, d.document.manualContent, d.document.fileName, d.assignment.instruction].some(v => String(v || "").toLocaleLowerCase(locale).includes(search.toLocaleLowerCase(locale))));
+
+  useEffect(() => {
+    if (me.data?.id && Array.isArray(docs) && docs.length > 0) {
+      markIdsSeen("workspace_documents", me.data.id, docs.map((d: any) => d.assignment?.id).filter(Boolean));
+    }
+  }, [me.data?.id, docs]);
 
   if (isLoading) return <div className="p-8 flex justify-center">{w("Chargement...", "Loading...")}</div>;
 

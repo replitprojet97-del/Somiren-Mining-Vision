@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Bell, CheckCircle2 } from "lucide-react";
 import { C } from "@/lib/theme";
 import { EmptyState } from "./components/UI";
@@ -15,6 +16,14 @@ export default function Notifications() {
   const markAll = useMarkAllNotificationsRead();
   const unread = (notifications || []).filter((n: any) => !n.isRead).length;
   const markRead = useMarkNotificationRead();
+  const autoMarkedRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (unread > 0 && !markAll.isPending && autoMarkedRef.current !== unread) {
+      autoMarkedRef.current = unread;
+      markAll.mutate();
+    }
+  }, [unread, markAll]);
 
   if (isLoading) return <div className="p-8 flex justify-center" role="status">{w("Chargement...", "Loading...")}</div>;
 

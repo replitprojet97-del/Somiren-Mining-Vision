@@ -5,6 +5,8 @@ import { Sidebar, Topbar } from "./layout";
 import { C } from "./shared";
 import "./admin-ui.css";
 import { playNotificationSound } from "@/lib/notification-sound";
+import { useSeenIds } from "@/lib/seen-items";
+import AdminAssistant from "./AdminAssistant";
 import DashboardView from "./DashboardView";
 import UsersView from "./UsersView";
 import CasesView from "./CasesView";
@@ -15,7 +17,7 @@ import PermissionsView from "./PermissionsView";
 import ActivityView from "./ActivityView";
 import SecurityView from "./SecurityView";
 import CommunicationsView from "./CommunicationsView";
-import { useAdminNotifications } from "@/hooks/use-workspace";
+import { useAdminNotifications, useAdminConversations } from "@/hooks/use-workspace";
 import NotificationsView from "./NotificationsView";
 import PayrollView from "./PayrollView";
 import TasksView from "./TasksView";
@@ -44,6 +46,8 @@ export default function AdminShell({ profile, onLogout }: any) {
   const allowedNav = confidential ? NAV : NAV.filter(n => n.id === "permissions" || (n.id === "users" && profile.permissions.includes("MANAGE_USERS")));
   const initialView = allowedNav[0]?.id || "permissions";
   const notifs = useAdminNotifications(confidential);
+  const adminConvs = useAdminConversations();
+  const seenAdminConvs = useSeenIds("admin_conversations", profile?.id);
   const unread = (notifs.data || []).filter((n: any) => !n.isRead).length;
   const seenAdminNotifIdsRef = useRef<Set<number> | null>(null);
   useEffect(() => {
@@ -59,15 +63,31 @@ export default function AdminShell({ profile, onLogout }: any) {
       playNotificationSound("notification");
     }
   }, [notifs.data]);
-  const nav = allowedNav.map(n => n.id === "notifications" ? { ...n, badge: unread } : n);
   const search = useSearch();
   const [, setLocation] = useLocation();
   const [active, setActiveState] = useState(initialView);
+  const unseenConvs = active === "conversations"
+    ? 0
+    : ((adminConvs.data || []) as any[]).filter(item => {
+        const c = item.conversation || item;
+        const stamp = `${c.id}:${c.updatedAt || c.createdAt || ""}`;
+        return !seenAdminConvs.has(stamp);
+      }).length;
+  const nav = allowedNav.map(n =>
+    n.id === "notifications" ? { ...n, badge: unread } :
+    n.id === "conversations" ? { ...n, badge: unseenConvs } :
+    n,
+  );
   useEffect(() => {
     const view = new URLSearchParams(search).get("view") || initialView;
     setActiveState(allowedNav.some(item => item.id === view) ? view : initialView);
   }, [search, initialView, confidential, profile.permissions]);
-  const setActive = (view: string) => { if (allowedNav.some(n => n.id === view)) { setActiveState(view); setLocation(`/admin?view=${view}`); } };
+  const setActive = (view: string, extraQuery?: string) => {
+    if (allowedNav.some(n => n.id === view)) {
+      setActiveState(view);
+      setLocation(`/admin?view=${view}${extraQuery ? `&${extraQuery}` : ""}`);
+    }
+  };
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -118,6 +138,13 @@ export default function AdminShell({ profile, onLogout }: any) {
           </div>
         </main>
       </div>
+      {confidential && (
+        <AdminAssistant
+          key={profile?.id}
+          adminName={profile?.fullName || "Direction"}
+          onNavigate={setActive}
+        />
+      )}
     </div>
   );
 }

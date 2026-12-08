@@ -62,6 +62,12 @@ export default function Comms() {
   }, []);
 
   useEffect(() => {
+    if (!sel && !isCreating && Array.isArray(conversations) && conversations.length > 0 && window.innerWidth >= 768) {
+      setSel(String(conversations[0].id));
+    }
+  }, [sel, isCreating, conversations]);
+
+  useEffect(() => {
     if (!pageVisible || isCreating || !sel || !msgs.isSuccess || !Array.isArray(msgs.data) || msgs.data.length === 0) return;
     const maxVisibleMessageId = msgs.data.reduce((max: number, item: any) => {
       const id = Number(item.id);

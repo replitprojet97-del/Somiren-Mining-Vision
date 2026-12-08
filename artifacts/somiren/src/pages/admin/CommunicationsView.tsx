@@ -7,12 +7,27 @@ import { useAdminApi } from "./api";
 import ServicesPanel from "./ServicesPanel";
 import MessageThread from "../shared/MessageThread";
 import { errMsg } from "../shared/signed";
-import { useAdminConversations, useAdminCreateConversation, useAdminDeleteConversation, useAdminDeleteMessage, useAdminDeleteMessages, useAdminMessages, useAdminSendMessage, useAdminSenderServices } from "@/hooks/use-workspace";
+import { useAdminConversations, useAdminCreateConversation, useAdminDeleteConversation, useAdminDeleteMessage, useAdminDeleteMessages, useAdminMessages, useAdminSendMessage, useAdminSenderServices, useMe } from "@/hooks/use-workspace";
+import { markIdsSeen } from "@/lib/seen-items";
 
 export default function CommunicationsView() {
   const panelRef = useMessagePanelHeight();
   const api = useAdminApi();
+  const me = useMe();
   const { data: convs, isLoading, isError, refetch } = useAdminConversations();
+
+  useEffect(() => {
+    if (me.data?.id && Array.isArray(convs) && convs.length > 0) {
+      markIdsSeen(
+        "admin_conversations",
+        me.data.id,
+        convs.map((item: any) => {
+          const c = item.conversation || item;
+          return `${c.id}:${c.updatedAt || c.createdAt || ""}`;
+        }),
+      );
+    }
+  }, [me.data?.id, convs]);
   const create = useAdminCreateConversation();
   const [users, setUsers] = useState<any[]>([]);
   const [sel, setSel] = useState<string | null>(null);

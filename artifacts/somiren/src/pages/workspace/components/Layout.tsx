@@ -10,6 +10,7 @@ import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 import { useNotifications, useReceivedDocuments } from "@/hooks/use-workspace";
 import { useUnreadMessageCount } from "@/hooks/use-message-read";
 import { playNotificationSound, useSoundPreference } from "@/lib/notification-sound";
+import { useSeenIds } from "@/lib/seen-items";
 import { useProfilePhoto } from "@/hooks/use-profile-photo";
 import { toast } from "sonner";
 import { workspaceRoleLabel } from "@/lib/workspace-role";
@@ -62,8 +63,10 @@ export function Sidebar({ mobileOpen, setMobileOpen }: { mobileOpen: boolean; se
   const canUseMessaging = permissions.includes("USE_INTERNAL_MESSAGING");
   const documents = useReceivedDocuments(canViewDocuments);
   const messages = useUnreadMessageCount(canUseMessaging);
-  const pendingDocuments = canViewDocuments && !documents.isError
-    ? (documents.data ?? []).filter((item: any) => item.assignment.status !== "completed").length : 0;
+  const seenDocIds = useSeenIds("workspace_documents", profile?.id);
+  const onDocumentsPage = location.startsWith("/espace-collaborateur/documents") || location.startsWith("/espace-collaborateur/inbox");
+  const pendingDocuments = canViewDocuments && !documents.isError && !onDocumentsPage
+    ? (documents.data ?? []).filter((item: any) => item.assignment.status !== "completed" && !seenDocIds.has(String(item.assignment.id))).length : 0;
   const unreadMessages = canUseMessaging && !messages.isError ? messages.data ?? 0 : 0;
   const drawerRef = useRef<HTMLElement>(null);
   const navItems = visibleNavigation(profile?.permissions ?? []);
