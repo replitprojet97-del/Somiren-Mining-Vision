@@ -134,6 +134,28 @@ export default function CasesView() {
                 <p className="text-xs mt-2" style={{ color: C.inkSoft }}>
                   Échéance : {c.dueDate ? new Date(c.dueDate).toLocaleDateString("fr-FR") : "—"} · Avancement validé : {c.progress}% · {tasksCount} tâche{tasksCount > 1 ? "s" : ""} · {documentsCount} document{documentsCount > 1 ? "s" : ""}
                 </p>
+                {Array.isArray(item.documents) && item.documents.length > 0 && (
+                  <div className="mt-3 rounded-md p-3 space-y-2" style={{ background: C.bg, border: `1px solid ${C.line}` }}>
+                    <p className="text-xs font-semibold" style={{ color: C.ink }}>Documents & livrables du dossier ({item.documents.length})</p>
+                    {item.documents.map((doc: any) => (
+                      <div key={doc.id} className="text-xs rounded bg-white p-2.5 space-y-1" style={{ border: `1px solid ${C.line}` }}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium break-words" style={{ color: C.ink }}>
+                            {doc.title}
+                            {doc.category && <span className="ml-2 font-normal" style={{ color: C.inkSoft }}>({doc.category})</span>}
+                          </span>
+                          {doc.fileName && <span style={{ color: C.inkSoft }}>{doc.fileName}</span>}
+                        </div>
+                        {doc.manualContent && (
+                          <details>
+                            <summary className="cursor-pointer font-medium" style={{ color: C.accent }}>Afficher le contenu transmis</summary>
+                            <p className="mt-1.5 whitespace-pre-wrap break-words" style={{ color: C.ink }}>{doc.manualContent}</p>
+                          </details>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <WorkflowPanel scope="admin" kind="case" id={c.id} onChanged={load} />
                 <Link className="text-sm underline" href={`/admin?view=tasks&case=${c.id}`}>Consulter les tâches associées</Link>
               </div>

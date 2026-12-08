@@ -479,6 +479,7 @@ router.get("/admin/cases", async (_req, res): Promise<void> => {
   const caseIds = rows.map(row => row.case.id);
   const taskCounts = new Map<number, number>();
   const docSets = new Map<number, Set<number>>();
+  const caseDocsMap = new Map<number, Array<{ id: number; title: string; category: string | null; fileName: string | null; manualContent: string | null; uploadedById: number | null; createdAt: Date; downloadPath: string | null }>>();
   if (caseIds.length) {
     const linkedTasks = await db.select({ id: tasksTable.id, caseId: tasksTable.caseId })
       .from(tasksTable)
@@ -491,17 +492,41 @@ router.get("/admin/cases", async (_req, res): Promise<void> => {
       }
     }
     const taskIds = linkedTasks.map(task => task.id);
-    const linkedDocs = await db.select({ id: documentsTable.id, caseId: documentsTable.caseId, taskId: documentsTable.taskId })
+    const linkedDocs = await db.select({
+      id: documentsTable.id,
+      caseId: documentsTable.caseId,
+      taskId: documentsTable.taskId,
+      title: documentsTable.title,
+      category: documentsTable.category,
+      fileName: documentsTable.fileName,
+      manualContent: documentsTable.manualContent,
+      assetId: documentsTable.assetId,
+      uploadedById: documentsTable.uploadedById,
+      createdAt: documentsTable.createdAt,
+    })
       .from(documentsTable)
       .where(taskIds.length
         ? or(inArray(documentsTable.caseId, caseIds), inArray(documentsTable.taskId, taskIds))
-        : inArray(documentsTable.caseId, caseIds));
+        : inArray(documentsTable.caseId, caseIds))
+      .orderBy(desc(documentsTable.createdAt));
     for (const doc of linkedDocs) {
       const cid = doc.caseId ?? (doc.taskId !== null ? taskToCase.get(doc.taskId) ?? null : null);
       if (cid !== null) {
         let set = docSets.get(cid);
         if (!set) { set = new Set<number>(); docSets.set(cid, set); }
         set.add(doc.id);
+        let list = caseDocsMap.get(cid);
+        if (!list) { list = []; caseDocsMap.set(cid, list); }
+        list.push({
+          id: doc.id,
+          title: doc.title,
+          category: doc.category,
+          fileName: doc.fileName,
+          manualContent: doc.manualContent,
+          uploadedById: doc.uploadedById,
+          createdAt: doc.createdAt,
+          downloadPath: doc.assetId ? `/admin/documents/${doc.id}/file` : null,
+        });
       }
     }
   }
@@ -510,6 +535,7 @@ router.get("/admin/cases", async (_req, res): Promise<void> => {
       ...row,
       tasksCount: taskCounts.get(row.case.id) ?? 0,
       documentsCount: docSets.get(row.case.id)?.size ?? 0,
+      documents: caseDocsMap.get(row.case.id) ?? [],
     })),
   });
 });

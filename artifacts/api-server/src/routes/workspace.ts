@@ -304,6 +304,71 @@ router.patch("/workspace/cases/:id", requirePermission("MANAGE_ASSIGNED_CASES"),
   res.json(UpdateWorkspaceCaseResponse.parse({ case: updated }));
 });
 
+const caseDeliverableSchema = z.object({
+  title: textSchema.max(300),
+  content: z.string().trim().max(10_000).optional(),
+  assetId: z.string().uuid().optional(),
+}).refine(v => Boolean(v.content?.trim() || v.assetId), { message: "Ajoutez un compte rendu écrit ou un fichier traité." });
+
+router.post("/workspace/cases/:id/documents", requirePermission("MANAGE_ASSIGNED_CASES"), requirePermission("SUBMIT_DOCUMENTS"), async (req, res): Promise<void> => {
+  const parsedId = idSchema.safeParse(req.params.id);
+  const body = caseDeliverableSchema.safeParse(req.body);
+  if (!parsedId.success || !body.success) {
+    res.status(400).json({ error: body.success ? "Identifiant de dossier invalide." : body.error.issues[0]?.message || "Livrable de dossier invalide." });
+    return;
+  }
+  const current = actor(res);
+  if (body.data.assetId && !current.permissions.includes("UPLOAD_DOCUMENTS")) {
+    res.status(403).json({ error: "Permission de téléversement requise pour joindre un fichier." });
+    return;
+  }
+  const result = await db.transaction(async tx => {
+    const [assignedCase] = await tx.select().from(casesTable).where(and(
+      eq(casesTable.id, parsedId.data),
+      eq(casesTable.assigneeId, current.id),
+    ));
+    if (!assignedCase) return { error: "Dossier introuvable.", status: 404 as const };
+    let asset: Awaited<ReturnType<typeof consumeUpload>> = undefined;
+    if (body.data.assetId) {
+      asset = await consumeUpload(tx, body.data.assetId, current.id, "document", "document-return");
+      if (!asset) return { error: "Fichier téléversé introuvable ou déjà utilisé.", status: 400 as const };
+    }
+    const [document] = await tx.insert(documentsTable).values({
+      caseId: assignedCase.id,
+      title: body.data.title,
+      category: "Livrable dossier",
+      confidentiality: "confidentiel",
+      manualContent: body.data.content?.trim() || null,
+      contentType: asset?.contentType ?? null,
+      objectPath: asset?.objectPath ?? null,
+      assetId: asset?.id ?? null,
+      fileName: asset?.fileName ?? null,
+      fileSize: asset?.size ?? null,
+      uploadedById: current.id,
+    }).returning();
+    const admins = await tx.select({ id: collaboratorsTable.id }).from(collaboratorsTable)
+      .where(and(eq(collaboratorsTable.role, "ADMIN"), eq(collaboratorsTable.isActive, true)));
+    if (admins.length) {
+      await tx.insert(notificationsTable).values(admins.map(admin => ({
+        collaboratorId: admin.id,
+        title: "Dossier traité envoyé",
+        body: `${current.fullName} a transmis un livrable pour « ${assignedCase.title} » : ${document.title}`,
+        targetPath: `/admin?view=cases&item=${assignedCase.id}`,
+      })));
+    }
+    await tx.insert(activityLogsTable).values({
+      collaboratorId: current.id,
+      entityType: "case",
+      entityId: assignedCase.id,
+      action: "submitted_document",
+      details: { documentId: document.id, title: document.title },
+    });
+    return { document };
+  });
+  if ("error" in result && result.error) { res.status(result.status).json({ error: result.error }); return; }
+  res.status(201).json({ document: result.document });
+});
+
 router.get("/workspace/tasks", requirePermission("VIEW_ASSIGNED_TASKS"), async (_req, res): Promise<void> => {
   const current = actor(res);
   const rows = await db.select({ task: tasksTable, caseTitle: casesTable.title }).from(tasksTable)

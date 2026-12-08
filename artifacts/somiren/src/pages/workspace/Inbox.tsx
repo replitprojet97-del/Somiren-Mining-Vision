@@ -74,10 +74,32 @@ export default function Inbox() {
               ) : (
                 filtered.map((d: any) => (
                   <tr key={d.assignment.id} className="hover:bg-gray-50 transition-colors" style={{ borderBottom: `1px solid ${C.line}` }}>
-                    <td className="px-5 py-4 min-w-[250px]">
-                      <p className="font-medium" style={{ color: C.ink }}>{d.document.title}</p>
-                      <p className="text-[12.5px] mt-1" style={{ color: C.inkSoft }}>{d.assignment.instruction || w("Aucune instruction", "No instructions")}</p>
-                      {d.document.manualContent && <div className="mt-2 p-3 rounded-md text-[13px] whitespace-pre-wrap break-words" style={{ background: C.bg, color: C.ink }} data-testid={`text-manual-${d.assignment.id}`}>{d.document.manualContent}</div>}
+                    <td className="px-5 py-4 min-w-[250px] max-w-[460px]">
+                      <p className="font-medium break-words" style={{ color: C.ink }}>{d.document.title}</p>
+                      {d.assignment.instruction && d.assignment.instruction.length > 180 ? (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-[12.5px] line-clamp-2 break-words" style={{ color: C.inkSoft }}>
+                            {d.assignment.instruction}
+                          </summary>
+                          <p className="mt-1 text-[12.5px] whitespace-pre-wrap break-words" style={{ color: C.inkSoft }}>
+                            {d.assignment.instruction}
+                          </p>
+                        </details>
+                      ) : (
+                        <p className="text-[12.5px] mt-1 break-words" style={{ color: C.inkSoft }}>{d.assignment.instruction || w("Aucune instruction", "No instructions")}</p>
+                      )}
+                      {d.document.manualContent && (
+                        d.document.manualContent.length > 260 ? (
+                          <details className="mt-2 rounded-md p-3 text-[13px]" style={{ background: C.bg, color: C.ink }} data-testid={`text-manual-${d.assignment.id}`}>
+                            <summary className="cursor-pointer font-medium" style={{ color: C.copper }}>
+                              {w("Afficher le contenu rédigé", "Show written content")}
+                            </summary>
+                            <p className="mt-2 whitespace-pre-wrap break-words">{d.document.manualContent}</p>
+                          </details>
+                        ) : (
+                          <div className="mt-2 p-3 rounded-md text-[13px] whitespace-pre-wrap break-words" style={{ background: C.bg, color: C.ink }} data-testid={`text-manual-${d.assignment.id}`}>{d.document.manualContent}</div>
+                        )
+                      )}
                       <DocOpenButton doc={{ ...d.document, downloadPath: d.document.downloadPath ?? `/workspace/documents/received/${d.assignment.id}/file` }} testId={`button-download-${d.assignment.id}`} />
                       {d.returns?.length > 0 && <details className="mt-3">
                         <summary className="cursor-pointer text-xs font-medium" style={{ color: C.green }} data-testid={`button-return-history-${d.assignment.id}`}>

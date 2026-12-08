@@ -9,6 +9,7 @@ import { errMsg } from "./signed";
 import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/i18n/api-error-translations";
 import { useMessageDrafts } from "@/contexts/MessageDraftsContext";
+import { playNotificationSound } from "@/lib/notification-sound";
 
 const INK = "#1B242C", SOFT = "#5B6B76", FAINT = "#8A98A2", LINE = "#E3E7EB", COPPER = "#B4713B", COPPER_SOFT = "#F4E9DE", PAPER = "#FAFBFC";
 const NEAR_BOTTOM_PX = 96;
@@ -107,6 +108,21 @@ export default function MessageThread({ messages, isMine, onSend, mode, loading,
   };
 
   const count = messages?.length ?? 0;
+  const seenMsgIdsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (loading || !messages) return;
+    const ids = new Set(messages.map(m => String(m.id)));
+    if (seenMsgIdsRef.current === null) {
+      seenMsgIdsRef.current = ids;
+      return;
+    }
+    const hasIncoming = messages.some(m => !seenMsgIdsRef.current!.has(String(m.id)) && !isMine(m));
+    seenMsgIdsRef.current = ids;
+    if (hasIncoming) {
+      playNotificationSound("message_in");
+    }
+  }, [messages, loading, isMine]);
+
   useLayoutEffect(() => {
     if (loading) return;
     const added = count - seenCount.current;
@@ -161,6 +177,7 @@ export default function MessageThread({ messages, isMine, onSend, mode, loading,
       }
       setPhase("sending");
       await onSend(payload);
+      playNotificationSound("message_out");
       setBody(""); setDraft(null); setRestoredAudio(false); setAudioOpen(false); setComposerKey(k => k + 1);
       drafts.set(draftKey, { body: "", audio: null, serviceId });
       forceBottom.current = true;

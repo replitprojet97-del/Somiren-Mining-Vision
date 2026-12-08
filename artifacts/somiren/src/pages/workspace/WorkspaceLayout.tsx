@@ -8,6 +8,7 @@ import { useWorkspaceLocale } from "@/lib/workspace-locale";
 import { localizeApiMessage } from "@/lib/api-error";
 
 import { Sidebar, Topbar } from "./components/Layout";
+import SomirenAssistant from "./components/SomirenAssistant";
 import Dashboard from "./Dashboard";
 import Inbox from "./Inbox";
 import Cases from "./Cases";
@@ -95,6 +96,7 @@ export default function WorkspaceLayout() {
           <PersistentVideoView key={me.id} />
         </main>
       </div>
+      <SomirenAssistant />
     </div>
   );
 }

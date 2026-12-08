@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { X, ChevronRight, ChevronLeft, LogOut, Menu, Bell, ShieldCheck, ChevronDown } from "lucide-react";
+import { X, ChevronRight, ChevronLeft, LogOut, Menu, Bell, ShieldCheck, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { C, logoPath } from "./shared";
 import { workspaceRoleLabel } from "@/lib/workspace-role";
+import { useSoundPreference } from "@/lib/notification-sound";
 
 export function Sidebar({ nav, active, setActive, collapsed, setCollapsed, mobileOpen, setMobileOpen, onLogout }: any) {
   return (
@@ -51,6 +52,7 @@ export function Sidebar({ nav, active, setActive, collapsed, setCollapsed, mobil
 
 export function Topbar({ onOpenMobile, label, profile, unread = 0, onNavigate, onLogout }: any) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [soundEnabled, toggleSound] = useSoundPreference();
   const [, setLocation] = useLocation();
   const wrapRef = useRef<HTMLDivElement>(null);
   const firstItemRef = useRef<HTMLButtonElement>(null);
@@ -76,6 +78,16 @@ export function Topbar({ onOpenMobile, label, profile, unread = 0, onNavigate, o
         </div>
       </div>
       <div className="flex items-center gap-1.5 md:gap-3">
+        <button
+          type="button"
+          onClick={toggleSound}
+          data-testid="button-admin-toggle-sound"
+          aria-label={soundEnabled ? "Couper le son des notifications" : "Activer le son des notifications"}
+          title={soundEnabled ? "Sons de notification activés" : "Sons de notification coupés"}
+          className="p-2 rounded-md hover:bg-gray-100 transition-colors"
+        >
+          {soundEnabled ? <Volume2 size={18} color={C.ink} /> : <VolumeX size={18} color={C.inkSoft} />}
+        </button>
         {profile?.role === "ADMIN" && <button type="button" onClick={() => onNavigate?.("notifications")} data-testid="button-topbar-notifications"
           aria-label={unread > 0 ? `Notifications : ${unread} non lues` : "Notifications"}
           className="relative p-2.5 rounded-md hover:bg-[#F5F1EF] transition-colors">

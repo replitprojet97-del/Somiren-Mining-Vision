@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useSearch } from "wouter";
 import { Home, Users, Folder, FileText, Briefcase, Calendar, Shield, Activity, Lock, Package, MessageSquare, Bell, Wallet, CheckSquare } from "lucide-react";
 import { Sidebar, Topbar } from "./layout";
 import { C } from "./shared";
 import "./admin-ui.css";
+import { playNotificationSound } from "@/lib/notification-sound";
 import DashboardView from "./DashboardView";
 import UsersView from "./UsersView";
 import CasesView from "./CasesView";
@@ -44,6 +45,20 @@ export default function AdminShell({ profile, onLogout }: any) {
   const initialView = allowedNav[0]?.id || "permissions";
   const notifs = useAdminNotifications(confidential);
   const unread = (notifs.data || []).filter((n: any) => !n.isRead).length;
+  const seenAdminNotifIdsRef = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (!notifs.data) return;
+    const ids = new Set<number>((notifs.data as any[]).map(n => Number(n.id)));
+    if (seenAdminNotifIdsRef.current === null) {
+      seenAdminNotifIdsRef.current = ids;
+      return;
+    }
+    const hasNewUnread = (notifs.data as any[]).some(n => !n.isRead && !seenAdminNotifIdsRef.current!.has(Number(n.id)));
+    seenAdminNotifIdsRef.current = ids;
+    if (hasNewUnread) {
+      playNotificationSound("notification");
+    }
+  }, [notifs.data]);
   const nav = allowedNav.map(n => n.id === "notifications" ? { ...n, badge: unread } : n);
   const search = useSearch();
   const [, setLocation] = useLocation();

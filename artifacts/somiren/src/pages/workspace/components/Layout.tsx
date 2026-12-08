@@ -4,10 +4,12 @@ import {
   Home, Folder, CheckSquare, Calendar, Video, DollarSign,
   MessageSquare, FileText, Brain, Users, Bell, Shield,
   Menu, X, Clock, ChevronDown, LogOut, UserRound, ArrowRight,
+  Volume2, VolumeX,
 } from "lucide-react";
 import { useWorkspaceAuth } from "@/contexts/WorkspaceAuthContext";
 import { useNotifications, useReceivedDocuments } from "@/hooks/use-workspace";
 import { useUnreadMessageCount } from "@/hooks/use-message-read";
+import { playNotificationSound, useSoundPreference } from "@/lib/notification-sound";
 import { useProfilePhoto } from "@/hooks/use-profile-photo";
 import { toast } from "sonner";
 import { workspaceRoleLabel } from "@/lib/workspace-role";
@@ -157,7 +159,13 @@ export function Sidebar({ mobileOpen, setMobileOpen }: { mobileOpen: boolean; se
 export function Topbar({ onOpenMobile, mobileOpen }: { onOpenMobile: () => void; mobileOpen: boolean }) {
   const { w, lang, setLang, locale, timeZone, formatDate } = useWorkspaceLocale();
   const { profile } = useWorkspaceAuth();
-  const { data: notifications, isError: notificationsError, isLoading: notificationsLoading } = useNotifications(profile?.permissions.includes("workspace:read") ?? false);
+  const canRead = profile?.permissions.includes("workspace:read") ?? false;
+  const canUseMessaging = profile?.permissions.includes("USE_INTERNAL_MESSAGING") ?? false;
+  const { data: notifications, isError: notificationsError, isLoading: notificationsLoading } = useNotifications(canRead);
+  const unreadMessagesQuery = useUnreadMessageCount(canUseMessaging);
+  const [soundEnabled, toggleSound] = useSoundPreference();
+  const seenNotifIdsRef = useRef<Set<number> | null>(null);
+  const prevUnreadMsgRef = useRef<number | null>(null);
   const [location, setLocation] = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
@@ -166,6 +174,33 @@ export function Topbar({ onOpenMobile, mobileOpen }: { onOpenMobile: () => void;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const wasMobileOpen = useRef(false);
   const unread = notifications?.filter((notification: any) => !notification.isRead) ?? [];
+
+  useEffect(() => {
+    if (!notifications) return;
+    const ids = new Set<number>(notifications.map((n: any) => Number(n.id)));
+    if (seenNotifIdsRef.current === null) {
+      seenNotifIdsRef.current = ids;
+      return;
+    }
+    const hasNewUnread = notifications.some((n: any) => !n.isRead && !seenNotifIdsRef.current!.has(Number(n.id)));
+    seenNotifIdsRef.current = ids;
+    if (hasNewUnread) {
+      playNotificationSound("notification");
+    }
+  }, [notifications]);
+
+  useEffect(() => {
+    const count = unreadMessagesQuery.data;
+    if (typeof count !== "number") return;
+    if (prevUnreadMsgRef.current === null) {
+      prevUnreadMsgRef.current = count;
+      return;
+    }
+    if (count > prevUnreadMsgRef.current) {
+      playNotificationSound("message_in");
+    }
+    prevUnreadMsgRef.current = count;
+  }, [unreadMessagesQuery.data]);
   const activeItem = navItems.find(item => item.href === location || (item.href !== "/espace-collaborateur" && location.startsWith(item.href)));
   const activeLabel = activeItem ? w(activeItem.label, EN_NAV[activeItem.id]) : w("Tableau de bord", "Dashboard");
   const localTime = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
@@ -230,6 +265,16 @@ export function Topbar({ onOpenMobile, mobileOpen }: { onOpenMobile: () => void;
           </select>
         </label>
         <i aria-hidden="true" />
+        <button
+          className="sr-icon-btn"
+          type="button"
+          onClick={toggleSound}
+          aria-label={soundEnabled ? w("Désactiver le son des notifications", "Mute notification sounds") : w("Activer le son des notifications", "Unmute notification sounds")}
+          title={soundEnabled ? w("Sons de notification activés", "Notification sounds on") : w("Sons de notification coupés", "Notification sounds muted")}
+          data-testid="button-toggle-sound"
+        >
+          {soundEnabled ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
+        </button>
         <DropdownMenu modal={false} open={noticeOpen} onOpenChange={open => { setNoticeOpen(open); if (open) setProfileOpen(false); }}>
           <DropdownMenuTrigger asChild>
           <button

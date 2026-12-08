@@ -54,22 +54,42 @@ export default function Tasks() {
 
 function TaskCard({ t }: { t: any }) {
   const { w, dateLocale } = useWorkspaceLocale();
+  const [expanded, setExpanded] = useState(false);
+  const desc = String(t.description || "");
+  const isLongDesc = desc.length > 220 || desc.split("\n").length > 3;
   return (
-    <div className="bg-white rounded-lg p-5" style={{ border: `1px solid ${C.line}`, opacity: t.status === "completed" ? 0.85 : 1 }} data-testid={`card-task-${t.id}`}>
+    <div className="bg-white rounded-lg p-5 overflow-hidden" style={{ border: `1px solid ${C.line}`, opacity: t.status === "completed" ? 0.85 : 1 }} data-testid={`card-task-${t.id}`}>
       <div className="flex flex-wrap justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium" style={{ color: C.ink }}>{t.title}</p>
-          {t.description && <p className="text-sm mt-1 whitespace-pre-wrap" style={{ color: C.inkSoft }}>{t.description}</p>}
-          <p className="text-[12.5px] mt-2" style={{ color: C.inkSoft }}>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium break-words" style={{ color: C.ink }}>{t.title}</p>
+          {desc && (
+            <div className="mt-1">
+              <p className={`text-sm whitespace-pre-wrap break-words ${isLongDesc && !expanded ? "line-clamp-3" : ""}`} style={{ color: C.inkSoft }}>
+                {desc}
+              </p>
+              {isLongDesc && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded(v => !v)}
+                  className="mt-1 text-xs font-medium underline"
+                  style={{ color: C.copper }}
+                  data-testid={`button-toggle-task-desc-${t.id}`}
+                >
+                  {expanded ? w("Réduire les consignes", "Show less") : w("Afficher toutes les consignes", "Show all instructions")}
+                </button>
+              )}
+            </div>
+          )}
+          <p className="text-[12.5px] mt-2 break-words" style={{ color: C.inkSoft }}>
             {w("Échéance", "Due")} : {t.dueAt ? format(new Date(t.dueAt), "dd MMM yyyy", { locale: dateLocale }) : "—"}
             {t.caseId && <> · <Link className="underline" href={`/espace-collaborateur/cases?item=${t.caseId}`}>{w("Dossier", "Case")} : {t.caseTitle || `#${t.caseId}`}</Link></>}
           </p>
         </div>
-        <div className="flex items-start gap-2"><Pill tone={priorityTone(t.priority)}>{priorityLabel(t.priority, w)}</Pill></div>
+        <div className="flex items-start gap-2 shrink-0"><Pill tone={priorityTone(t.priority)}>{priorityLabel(t.priority, w)}</Pill></div>
       </div>
       <WorkflowPanel kind="task" id={t.id} />
-      {t.comment && <div className="mt-3 p-3 rounded-md" style={{ background: C.bg, color: C.ink }}>
-        <p className="text-xs font-semibold mb-1">{w("Commentaire antérieur", "Previous comment")}</p><p className="text-sm whitespace-pre-wrap">{t.comment}</p>
+      {t.comment && <div className="mt-3 p-3 rounded-md overflow-hidden" style={{ background: C.bg, color: C.ink }}>
+        <p className="text-xs font-semibold mb-1">{w("Commentaire antérieur", "Previous comment")}</p><p className="text-sm whitespace-pre-wrap break-words">{t.comment}</p>
       </div>}
     </div>
   );
