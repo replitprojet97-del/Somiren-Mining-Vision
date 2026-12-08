@@ -489,6 +489,7 @@ router.get(`${base}/documents`, async (_req, res): Promise<void> => {
     .leftJoin(departmentsTable, eq(documentsTable.departmentId, departmentsTable.id))
     .leftJoin(casesTable, eq(documentsTable.caseId, casesTable.id))
     .leftJoin(tasksTable, eq(documentsTable.taskId, tasksTable.id))
+    .where(sql`NOT EXISTS (SELECT 1 FROM workspace_document_assignments a WHERE a.document_id = ${documentsTable.id})`)
     .orderBy(desc(documentsTable.createdAt)).limit(500);
   res.json({
     documents: rows.map(row => ({

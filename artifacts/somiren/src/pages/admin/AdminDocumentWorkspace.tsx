@@ -77,7 +77,8 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   const [templates, setTemplates] = useState<Template[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
-  const [dispatchDocument, setDispatchDocument] = useState<DispatchDocument | null>(null);
+  const [dispatchDocuments, setDispatchDocuments] = useState<DispatchDocument[]>([]);
+  const [selectedDocIds, setSelectedDocIds] = useState<number[]>([]);
   const [cases, setCases] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [collaborators, setCollaborators] = useState<any[]>([]);
@@ -280,7 +281,7 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
       const assetId = await uploadPrivateFile(file, "document", file.name);
       const saved = await api.post("/admin/document-management/documents/generated", { assetId, templateId: currentTemplate.id, outputFormat, draft });
       setNotice("Document enregistré. Vérifiez le fichier final, puis choisissez ses destinataires et le travail associé.");
-      setDraftDirty(false); setDispatchDocument(saved.document); await refresh();
+      setDraftDirty(false); setDispatchDocuments([saved.document]); await refresh();
     } catch (e) { setError(errorText(e)); }
     finally { setBusyId(null); }
   };
@@ -596,14 +597,62 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
       </SectionCard>
       <SectionCard title="Bibliothèque documentaire" action={<Input aria-label="Rechercher dans la bibliothèque" value={search} onChange={(e: any) => setSearch(e.target.value)} placeholder="Rechercher un fichier…" />}>
         {!filteredDocs.length ? <EmptyMessage title={documents.length ? "Aucun résultat" : "La bibliothèque est vide"} detail={documents.length ? "Essayez un autre terme de recherche." : "Les fichiers importés et documents générés apparaîtront ici."} /> :
-          <div className="divide-y" style={{ borderColor: C.line }}>{filteredDocs.map(doc => <div key={doc.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3"><div className="rounded-md p-2" style={{ color: C.navy, background: "#EFF3F6" }}><FileText size={18} /></div><div className="min-w-0"><h3 className="break-words font-semibold" style={{ color: C.ink }}>{doc.title || doc.fileName || "Document sans titre"}</h3><p className="mt-1 text-xs" style={{ color: C.inkSoft }}>{[doc.reference, doc.category, doc.department?.name, doc.case?.title, doc.author?.fullName, doc.format || doc.fileName, doc.createdAt && new Date(doc.createdAt).toLocaleDateString("fr-FR")].filter(Boolean).join(" · ")}</p></div></div>
-            <div className="flex flex-wrap gap-2"><ControlButton icon={Send} disabled={!doc.assetId && !doc.manualContent} onClick={() => setDispatchDocument(doc)}>Attribuer avec une tâche</ControlButton><ControlButton icon={Eye} disabled={busyId === `preview-${doc.id}` || (!doc.assetId && !doc.manualContent)} onClick={() => openDocumentPreview(doc)}>Aperçu</ControlButton><ControlButton icon={Download} disabled={!doc.assetId || busyId === `download-${doc.id}`} onClick={() => downloadDocument(doc)}>Télécharger</ControlButton><ControlButton icon={FileText} disabled={!doc.assetId || busyId === `open-${doc.id}`} onClick={() => openDocument(doc)}>Ouvrir</ControlButton>{isDocxDocument(doc) && <LibraryWordActions doc={doc} api={api} onError={setError} onDone={async message => { setNotice(message); await refresh(); }} />}</div>
-          </div>)}</div>}
+          <>
+            {(() => {
+              const selectableDocs = filteredDocs.filter(d => d.assetId || d.manualContent);
+              const allSelected = selectableDocs.length > 0 && selectableDocs.every(d => selectedDocIds.includes(d.id));
+              const selectedDocs = documents.filter(d => selectedDocIds.includes(d.id) && (d.assetId || d.manualContent));
+              return (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2" style={{ borderColor: C.line, background: selectedDocs.length ? "#F2F6FA" : "#FAFBFC" }} data-testid="library-batch-toolbar">
+                  <label className="flex items-center gap-2 text-xs font-medium cursor-pointer" style={{ color: C.ink }}>
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      disabled={!selectableDocs.length}
+                      onChange={e => setSelectedDocIds(e.target.checked ? selectableDocs.map(d => d.id) : [])}
+                      className="h-4 w-4"
+                      data-testid="checkbox-library-select-all"
+                    />
+                    {selectedDocs.length > 0
+                      ? `${selectedDocs.length} document${selectedDocs.length > 1 ? "s" : ""} sélectionné${selectedDocs.length > 1 ? "s" : ""}`
+                      : "Sélectionner plusieurs documents pour les attribuer en lot"}
+                  </label>
+                  {selectedDocs.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <GhostBtn onClick={() => setSelectedDocIds([])}>Effacer</GhostBtn>
+                      <PrimaryBtn icon={Send} onClick={() => setDispatchDocuments(selectedDocs)} data-testid="button-batch-dispatch-library">
+                        Attribuer le lot avec une tâche ({selectedDocs.length})
+                      </PrimaryBtn>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            <div className="divide-y" style={{ borderColor: C.line }}>{filteredDocs.map(doc => {
+              const canDispatch = Boolean(doc.assetId || doc.manualContent);
+              const isChecked = selectedDocIds.includes(doc.id);
+              return <div key={doc.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <input
+                    type="checkbox"
+                    aria-label={`Sélectionner ${doc.title || doc.fileName || "ce document"}`}
+                    disabled={!canDispatch}
+                    checked={isChecked}
+                    onChange={e => setSelectedDocIds(prev => e.target.checked ? [...prev, doc.id] : prev.filter(id => id !== doc.id))}
+                    className="mt-2 h-4 w-4 shrink-0 cursor-pointer"
+                    data-testid={`checkbox-library-doc-${doc.id}`}
+                  />
+                  <div className="rounded-md p-2 shrink-0" style={{ color: C.navy, background: "#EFF3F6" }}><FileText size={18} /></div>
+                  <div className="min-w-0"><h3 className="break-words font-semibold" style={{ color: C.ink }}>{doc.title || doc.fileName || "Document sans titre"}</h3><p className="mt-1 text-xs" style={{ color: C.inkSoft }}>{[doc.reference, doc.category, doc.department?.name, doc.case?.title, doc.author?.fullName, doc.format || doc.fileName, doc.createdAt && new Date(doc.createdAt).toLocaleDateString("fr-FR")].filter(Boolean).join(" · ")}</p></div>
+                </div>
+                <div className="flex flex-wrap gap-2"><ControlButton icon={Send} disabled={!canDispatch} onClick={() => setDispatchDocuments([doc])}>Attribuer avec une tâche</ControlButton><ControlButton icon={Eye} disabled={busyId === `preview-${doc.id}` || !canDispatch} onClick={() => openDocumentPreview(doc)}>Aperçu</ControlButton><ControlButton icon={Download} disabled={!doc.assetId || busyId === `download-${doc.id}`} onClick={() => downloadDocument(doc)}>Télécharger</ControlButton><ControlButton icon={FileText} disabled={!doc.assetId || busyId === `open-${doc.id}`} onClick={() => openDocument(doc)}>Ouvrir</ControlButton>{isDocxDocument(doc) && <LibraryWordActions doc={doc} api={api} onError={setError} onDone={async message => { setNotice(message); await refresh(); }} />}</div>
+              </div>;
+            })}</div>
+          </>}
       </SectionCard>
     </div>}
 
-    {dispatchDocument && <DocumentDispatchDialog document={dispatchDocument} onClose={() => setDispatchDocument(null)} onSent={message => { setDispatchDocument(null); setNotice(message); void refresh(); }} />}
+    {dispatchDocuments.length > 0 && <DocumentDispatchDialog documents={dispatchDocuments} onClose={() => setDispatchDocuments([])} onSent={message => { setDispatchDocuments([]); setSelectedDocIds([]); setNotice(message); void refresh(); }} />}
     {templateForm && <Modal title={templateForm.id ? "Modifier le modèle" : "Créer un modèle"} onClose={() => setTemplateForm(null)}>
       <TemplateEditor template={templateForm} departments={departments} onChange={setTemplateForm} onSave={saveTemplate} saving={saving} />
     </Modal>}
