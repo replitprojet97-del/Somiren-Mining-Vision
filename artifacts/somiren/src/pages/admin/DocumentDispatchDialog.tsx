@@ -16,7 +16,7 @@ export type DispatchDocument = {
 };
 type Person = { id: number; fullName: string; email: string; role: string; isActive: boolean };
 type Work = { id: number; title: string; assigneeId: number; caseId?: number | null; status: string };
-type Preview = { url?: string; text?: string; sheets?: Array<{ name: string; rows: string[][] }> };
+type Preview = { url?: string; text?: string; sheets?: Array<{ name: string; rows: string[][] }>; fallbackNote?: string };
 const failure = (error: unknown) => {
   const e = error as { error?: string; message?: string };
   return e?.error || e?.message || "La préparation a échoué. Réessayez.";
@@ -58,20 +58,74 @@ export default function DocumentDispatchDialog({ document, onClose, onSent }: {
         let rendered: Preview;
         if (!document.assetId && document.manualContent) rendered = { text: document.manualContent };
         else {
-          const endpoint = `/admin/document-management/documents/${document.id}/${isDocxDocument(document) ? "pdf" : "preview"}`;
-          const r = await fetch(`${getApiBase()}${endpoint}`, { credentials: "include", signal: controller.signal });
-          if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || `Aperçu indisponible (HTTP ${r.status}).`);
-          if (r.headers.get("content-type")?.includes("application/json")) rendered = await r.json();
-          else {
-            const blob = await r.blob();
-            if (!blob.type.includes("pdf")) throw new Error("Le serveur n’a pas fourni un aperçu PDF valide.");
-            url = URL.createObjectURL(blob); rendered = { url };
+          const loadPreviewFallback = async (pdfErrorMessage?: string): Promise<Preview> => {
+            try {
+              const pr = await fetch(`${getApiBase()}/admin/document-management/documents/${document.id}/preview`, { credentials: "include", signal: controller.signal });
+              if (pr.ok) {
+                if (pr.headers.get("content-type")?.includes("application/json")) {
+                  const data = await pr.json();
+                  return {
+                    ...data,
+                    fallbackNote: pdfErrorMessage
+                      ? "Aperçu PDF indisponible sur le serveur — aperçu texte affiché ci-dessous. Le fichier DOCX original sera transmis intact."
+                      : undefined,
+                  };
+                }
+                const blob = await pr.blob();
+                if (blob.type.includes("pdf")) {
+                  url = URL.createObjectURL(blob);
+                  return { url };
+                }
+              }
+            } catch {
+              // Fall through to metadata-only verification below
+            }
+            return {
+              fallbackNote: pdfErrorMessage
+                ? "Aperçu PDF indisponible sur le serveur. Le fichier original reste intact et prêt à être attribué."
+                : "L’aperçu intégré n’est pas disponible pour ce fichier, mais le document original reste intact et prêt à être attribué.",
+            };
+          };
+
+          if (isDocxDocument(document)) {
+            try {
+              const r = await fetch(`${getApiBase()}/admin/document-management/documents/${document.id}/pdf`, { credentials: "include", signal: controller.signal });
+              if (!r.ok) {
+                const msg = (await r.json().catch(() => null))?.error || `HTTP ${r.status}`;
+                rendered = await loadPreviewFallback(msg);
+              } else {
+                const blob = await r.blob();
+                if (blob.type.includes("pdf")) {
+                  url = URL.createObjectURL(blob);
+                  rendered = { url };
+                } else {
+                  rendered = await loadPreviewFallback("PDF non valide");
+                }
+              }
+            } catch {
+              rendered = await loadPreviewFallback("Conversion PDF interrompue");
+            }
+          } else {
+            rendered = await loadPreviewFallback();
           }
         }
         if (!active) { if (url) URL.revokeObjectURL(url); return; }
-        setPeople(p.collaborators.filter((person: Person) => person.role !== "ADMIN"));
-        setCases(c.cases.map((item: Work | { case: Work }) => "case" in item ? item.case : item));
-        setTasks(t.tasks); setPreview(rendered);
+        const loadedPeople: Person[] = p.collaborators.filter((person: Person) => person.role !== "ADMIN");
+        const loadedCases: Work[] = c.cases.map((item: Work | { case: Work }) => "case" in item ? item.case : item);
+        const loadedTasks: Work[] = t.tasks.map((item: Work | { task: Work }) => "task" in item ? item.task : item);
+        setPeople(loadedPeople);
+        setCases(loadedCases);
+        setTasks(loadedTasks);
+        setPreview(rendered);
+        if (document.taskId) {
+          const linked = loadedTasks.find(item => item.id === document.taskId);
+          if (linked && loadedPeople.some(person => person.id === linked.assigneeId)) {
+            setSelected([linked.assigneeId]);
+            setMode("link");
+            setTaskId(String(linked.id));
+            if (linked.caseId) setCaseId(String(linked.caseId));
+          }
+        }
       } catch (e) { if (active) setError(failure(e)); }
       finally { if (active) setLoading(false); }
     })();
@@ -119,10 +173,21 @@ export default function DocumentDispatchDialog({ document, onClose, onSent }: {
         <Feedback msg={error} type="error" />
         {loading ? <p role="status">Préparation du document et des destinataires…</p> : !preview ? <GhostBtn onClick={() => setNonce(n => n + 1)}>Réessayer</GhostBtn> : <>
           {step === 0 && <div className="space-y-4">
+            {preview.fallbackNote && (
+              <div className="rounded-md border px-3.5 py-2.5 text-sm" style={{ borderColor: "#EAD9B8", background: "#FFFBF3", color: C.amber }} data-testid="dispatch-preview-fallback-note">
+                {preview.fallbackNote}
+              </div>
+            )}
             {preview.url && <PdfPreview title="Fichier final à transmettre" url={preview.url} className="h-[52vh]" />}
             {preview.text !== undefined && <pre className="max-h-[52vh] overflow-auto whitespace-pre-wrap rounded-md border p-4 text-sm">{preview.text}</pre>}
             {preview.sheets?.map(sheet => <section key={sheet.name}><h3 className="mb-2 font-semibold">{sheet.name}</h3><div className="max-h-[40vh] overflow-auto border"><table className="w-full text-sm"><tbody>{sheet.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border p-2">{cell}</td>)}</tr>)}</tbody></table></div></section>)}
-            <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} className="mt-0.5 h-4 w-4" />J’ai vérifié le document final avant de le transmettre.</label>
+            {!preview.url && preview.text === undefined && !preview.sheets && (
+              <div className="rounded-md border p-4 text-sm" style={{ borderColor: C.line, background: "#F8FAFB", color: C.ink }}>
+                <p className="font-semibold">{document.title}</p>
+                {document.fileName && <p className="mt-1 text-xs" style={{ color: C.inkSoft }}>Fichier : {document.fileName}</p>}
+              </div>
+            )}
+            <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} className="mt-0.5 h-4 w-4" data-testid="checkbox-dispatch-verified" />J’ai vérifié le document final avant de le transmettre.</label>
           </div>}
           {step === 1 && <div className="space-y-5">
             <fieldset><legend className="mb-2 font-semibold">Destinataires — {recipients.length}/20</legend>
