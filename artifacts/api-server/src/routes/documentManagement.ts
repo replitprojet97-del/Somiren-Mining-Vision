@@ -510,7 +510,7 @@ router.get(`${base}/documents/:id/file`, async (req, res): Promise<void> => {
   if (!id.success) { res.status(400).json({ error: "Invalid document id" }); return; }
   const [document] = await db.select().from(documentsTable).where(eq(documentsTable.id, id.data)).limit(1);
   if (!document?.assetId) { res.status(404).json({ error: "Document file not found" }); return; }
-  const asset = await getConsumedAsset(document.assetId, "document");
+  const asset = await getConsumedAsset(document.assetId, ["document", "document-return"]);
   if (!asset) { res.status(404).json({ error: "Document file not found" }); return; }
   const url = await createDownloadUrl(asset, 300, document.fileName ?? undefined);
   if (!url) { res.status(503).json({ error: "Private download is unavailable" }); return; }

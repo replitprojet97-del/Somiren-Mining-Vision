@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
-import { Plus, Save, Trash2, X } from "lucide-react";
+import { Download, ExternalLink, Plus, Save, Trash2, X } from "lucide-react";
 import { C, SectionCard, PrimaryBtn, GhostBtn, Pill, priorityTone, PriorityLabel, Feedback, Input, Select, Textarea, Field, SkeletonRows, EmptyState, CollaboratorIdentity, collaboratorOptionLabel } from "./shared";
 import { useAdminApi } from "./api";
 import { Link, useSearch } from "wouter";
 import WorkflowPanel from "@/components/workflow/WorkflowPanel";
+import { downloadPrivateMedia, openPrivateMedia } from "@/lib/private-media";
 
 export default function CasesView() {
   const api = useAdminApi();
@@ -18,6 +19,33 @@ export default function CasesView() {
   const [creating, setCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [busyDocId, setBusyDocId] = useState<string | null>(null);
+
+  const handleDownloadDoc = async (doc: any) => {
+    setBusyDocId(`dl-${doc.id}`);
+    setError(null);
+    try {
+      await downloadPrivateMedia(doc.downloadPath || `/admin/document-management/documents/${doc.id}/file`, doc.fileName || doc.title);
+    } catch (err: any) {
+      setError(err?.error || err?.message || "Impossible de télécharger la pièce jointe.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setBusyDocId(null);
+    }
+  };
+
+  const handleOpenDoc = async (doc: any) => {
+    setBusyDocId(`open-${doc.id}`);
+    setError(null);
+    try {
+      await openPrivateMedia(doc.downloadPath || `/admin/document-management/documents/${doc.id}/file`);
+    } catch (err: any) {
+      setError(err?.error || err?.message || "Impossible d’ouvrir la pièce jointe.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setBusyDocId(null);
+    }
+  };
 
   const load = () => {
     setLoading(true);
@@ -138,13 +166,41 @@ export default function CasesView() {
                   <div className="mt-3 rounded-md p-3 space-y-2" style={{ background: C.bg, border: `1px solid ${C.line}` }}>
                     <p className="text-xs font-semibold" style={{ color: C.ink }}>Documents & livrables du dossier ({item.documents.length})</p>
                     {item.documents.map((doc: any) => (
-                      <div key={doc.id} className="text-xs rounded bg-white p-2.5 space-y-1" style={{ border: `1px solid ${C.line}` }}>
+                      <div key={doc.id} className="text-xs rounded bg-white p-2.5 space-y-2" style={{ border: `1px solid ${C.line}` }}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium break-words" style={{ color: C.ink }}>
-                            {doc.title}
-                            {doc.category && <span className="ml-2 font-normal" style={{ color: C.inkSoft }}>({doc.category})</span>}
-                          </span>
-                          {doc.fileName && <span style={{ color: C.inkSoft }}>{doc.fileName}</span>}
+                          <div className="min-w-0">
+                            <span className="font-medium break-words" style={{ color: C.ink }}>
+                              {doc.title}
+                              {doc.category && <span className="ml-2 font-normal" style={{ color: C.inkSoft }}>({doc.category})</span>}
+                            </span>
+                            {doc.fileName && <p className="mt-0.5 break-all text-[11px]" style={{ color: C.inkSoft }}>{doc.fileName}</p>}
+                          </div>
+                          {(doc.assetId || doc.downloadPath) && (
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={busyDocId === `dl-${doc.id}`}
+                                onClick={() => handleDownloadDoc(doc)}
+                                data-testid={`button-case-doc-download-${doc.id}`}
+                                className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-slate-50 disabled:opacity-50"
+                                style={{ borderColor: C.line, color: C.navy }}
+                              >
+                                <Download size={12} />
+                                {busyDocId === `dl-${doc.id}` ? "Téléchargement…" : "Télécharger"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyDocId === `open-${doc.id}`}
+                                onClick={() => handleOpenDoc(doc)}
+                                data-testid={`button-case-doc-open-${doc.id}`}
+                                className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-slate-50 disabled:opacity-50"
+                                style={{ borderColor: C.line, color: C.ink }}
+                              >
+                                <ExternalLink size={12} />
+                                {busyDocId === `open-${doc.id}` ? "Ouverture…" : "Ouvrir"}
+                              </button>
+                            </div>
+                          )}
                         </div>
                         {doc.manualContent && (
                           <details>

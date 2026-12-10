@@ -365,13 +365,13 @@ export default function AdminDocumentWorkspace({ SendDocumentView }: { SendDocum
   const downloadDocument = async (doc: any) => {
     setBusyId(`download-${doc.id}`); setError("");
     try { await downloadPrivateMedia(`/admin/document-management/documents/${doc.id}/file`, doc.fileName || doc.title); }
-    catch (e) { setError(errorText(e)); }
+    catch (e) { setError(errorText(e)); window.scrollTo({ top: 0, behavior: "smooth" }); }
     finally { setBusyId(null); }
   };
   const openDocument = async (doc: any) => {
     setBusyId(`open-${doc.id}`); setError("");
     try { await openPrivateMedia(`/admin/document-management/documents/${doc.id}/file`); }
-    catch (e) { setError(errorText(e)); }
+    catch (e) { setError(errorText(e)); window.scrollTo({ top: 0, behavior: "smooth" }); }
     finally { setBusyId(null); }
   };
 

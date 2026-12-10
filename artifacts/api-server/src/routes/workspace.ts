@@ -433,7 +433,7 @@ router.get("/workspace/documents/:id/file", requirePermission("VIEW_ASSIGNED_DOC
   if (!id.success) { res.status(400).json({ error: "Invalid document id" }); return; }
   const [document] = await db.select().from(documentsTable)
     .where(and(eq(documentsTable.id, id.data), eq(documentsTable.uploadedById, actor(res).id))).limit(1);
-  const asset = document?.assetId ? await getConsumedAsset(document.assetId, "document") : undefined;
+  const asset = document?.assetId ? await getConsumedAsset(document.assetId, ["document", "document-return"]) : undefined;
   if (!asset) { res.status(404).json({ error: "Document attachment not found" }); return; }
   const url = await createDownloadUrl(asset);
   if (!url) { req.log.warn("Private document signing failed"); res.status(502).json({ error: "Could not create a file download URL" }); return; }
@@ -503,7 +503,7 @@ router.get("/workspace/documents/received/:id/file", requirePermission("VIEW_ASS
     .innerJoin(documentsTable, eq(documentAssignmentsTable.documentId, documentsTable.id))
     .where(and(eq(documentAssignmentsTable.id, id.data), eq(documentAssignmentsTable.collaboratorId, current.id))).limit(1);
   if (!row?.document.assetId) { res.status(404).json({ error: "Document attachment not found" }); return; }
-  const asset = await getConsumedAsset(row.document.assetId, "document");
+  const asset = await getConsumedAsset(row.document.assetId, ["document", "document-return"]);
   if (!asset) { res.status(404).json({ error: "Document attachment not found" }); return; }
   const url = await createDownloadUrl(asset);
   if (!url) { req.log.warn("Private received document signing failed"); res.status(502).json({ error: "Could not create a file download URL" }); return; }

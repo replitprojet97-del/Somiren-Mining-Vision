@@ -183,17 +183,34 @@ export async function openPrivateMedia(fileEndpoint: string): Promise<void> {
 /** Download a private file without sending application cookies to object storage. */
 export async function downloadPrivateMedia(fileEndpoint: string, suggestedName?: string): Promise<void> {
   const link = await fetchPrivateMediaLink(fileEndpoint);
-  const response = await fetch(link.url, { credentials: "omit" });
-  if (!response.ok) {
-    throw new Error(text("Le lien privé a expiré ou le téléchargement est indisponible. Demandez un nouveau lien.", "The private link expired or the download is unavailable. Request a new link."));
+  const fileName = suggestedName || link.fileName;
+  try {
+    const response = await fetch(link.url, { credentials: "omit" });
+    if (!response.ok) {
+      throw new Error(text("Le lien privé a expiré ou le téléchargement est indisponible. Demandez un nouveau lien.", "The private link expired or the download is unavailable. Request a new link."));
+    }
+    const objectUrl = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = fileName;
+    anchor.style.display = "none";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  } catch (error) {
+    // Fallback for mobile/tablet browsers or strict storage CORS: trigger signed URL attachment download directly.
+    if (error instanceof TypeError) {
+      const anchor = document.createElement("a");
+      anchor.href = link.url;
+      anchor.download = fileName;
+      anchor.rel = "noopener noreferrer";
+      anchor.style.display = "none";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      return;
+    }
+    throw error;
   }
-  const objectUrl = URL.createObjectURL(await response.blob());
-  const anchor = document.createElement("a");
-  anchor.href = objectUrl;
-  anchor.download = suggestedName || link.fileName;
-  anchor.style.display = "none";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }

@@ -525,7 +525,7 @@ router.get("/admin/cases", async (_req, res): Promise<void> => {
           manualContent: doc.manualContent,
           uploadedById: doc.uploadedById,
           createdAt: doc.createdAt,
-          downloadPath: doc.assetId ? `/admin/documents/${doc.id}/file` : null,
+          downloadPath: doc.assetId ? `/admin/document-management/documents/${doc.id}/file` : null,
         });
       }
     }
@@ -883,7 +883,7 @@ router.get("/admin/document-assignments/:id/file", requireConfidentialAdmin, asy
     .innerJoin(documentsTable, eq(documentAssignmentsTable.documentId, documentsTable.id))
     .where(eq(documentAssignmentsTable.id, id.data)).limit(1);
   if (!row?.document.assetId) { res.status(404).json({ error: "Document attachment not found" }); return; }
-  const asset = await getConsumedAsset(row.document.assetId, "document");
+  const asset = await getConsumedAsset(row.document.assetId, ["document", "document-return"]);
   if (!asset) { res.status(404).json({ error: "Document attachment not found" }); return; }
   const url = await createDownloadUrl(asset);
   if (!url) { req.log.warn("Private document download signing failed"); res.status(502).json({ error: "Could not create a file download URL" }); return; }

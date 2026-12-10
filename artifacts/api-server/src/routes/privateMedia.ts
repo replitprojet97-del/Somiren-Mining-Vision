@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { db, privateUploadsTable } from "@workspace/db";
@@ -134,11 +134,14 @@ export async function consumeUpload(
   return consumed;
 }
 
-export async function getConsumedAsset(assetId: string, purpose: string): Promise<UploadAsset | undefined> {
+export async function getConsumedAsset(assetId: string, purpose: string | string[]): Promise<UploadAsset | undefined> {
+  const purposeFilter = Array.isArray(purpose)
+    ? inArray(privateUploadsTable.purpose, purpose)
+    : eq(privateUploadsTable.purpose, purpose);
   const [asset] = await db.select().from(privateUploadsTable).where(and(
     eq(privateUploadsTable.id, assetId),
     eq(privateUploadsTable.status, "consumed"),
-    eq(privateUploadsTable.purpose, purpose),
+    purposeFilter,
   )).limit(1);
   return asset;
 }
@@ -201,12 +204,18 @@ export async function readCompletedDocumentUpload(assetId: string, uploaderId: n
   return bytes ? { asset, bytes } : undefined;
 }
 
-export async function readConsumedPrivateDocument(assetId: string, purpose: "document" | "document-template" = "document"): Promise<{ asset: UploadAsset; bytes: Uint8Array } | undefined> {
+export async function readConsumedPrivateDocument(
+  assetId: string,
+  purpose: "document" | "document-template" | Array<"document" | "document-return" | "document-template"> = ["document", "document-return"],
+): Promise<{ asset: UploadAsset; bytes: Uint8Array } | undefined> {
+  const purposeFilter = Array.isArray(purpose)
+    ? inArray(privateUploadsTable.purpose, purpose)
+    : eq(privateUploadsTable.purpose, purpose);
   const [asset] = await db.select().from(privateUploadsTable).where(and(
     eq(privateUploadsTable.id, assetId),
     eq(privateUploadsTable.kind, "document"),
     eq(privateUploadsTable.status, "consumed"),
-    eq(privateUploadsTable.purpose, purpose),
+    purposeFilter,
   )).limit(1);
   if (!asset) return undefined;
   const bytes = await readPrivateDocumentBytes(asset);
